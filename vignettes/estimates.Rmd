@@ -68,25 +68,17 @@ P(d = 0 \mid x, z) &\approx S(\tau_x \mid x, z) \\
 \end{aligned}
 $$
 
-In addition, we can approximate the marginal probability using the assumed event count $e_k$ and the number of patients $n_k$ in subgroup level $k$.
-To keep the result strictly between 0 and 1 even if $e_k = 0$ or $e_k = n_k$, we first clamp the event count:
+In addition, we can approximate the marginal probability using the assumed event count $e_k$ and the number of patients $n_k$ in subgroup level $k$:
 
 $$
-\tilde{e}_k := \max(1/2, \min(e_k, n_k - 1/2))
-$$
-
-which leaves $e_k$ unchanged whenever $1 \le e_k \le n_k - 1$.
-Then:
-
-$$
-\hat{P}(d = 0 \mid x = k) = 1 - \frac{\tilde{e}_k}{n_k}
+\hat{P}(d = 0 \mid x = k) = 1 - \frac{e_k}{n_k}
 $$
 
 Putting it all together, we find:
 
 $$
 \begin{aligned}
-1 - \frac{\tilde{e}_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z}
+1 - \frac{e_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z}
 \end{aligned}
 $$
 
@@ -99,12 +91,12 @@ We do this with the following two conditions:
 With these conditions, the approximation for subgroup level $k = 1$ has $\Lambda_0(\tau_1)$ as its only unknown:
 
 $$
-1 - \frac{\tilde{e}_1}{n_1} \approx \exp(-\Lambda_0(\tau_1))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_1) \exp(\beta_1)) \bar{z}
+1 - \frac{e_1}{n_1} \approx \exp(-\Lambda_0(\tau_1))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_1) \exp(\beta_1)) \bar{z}
 $$
 
 A root finding algorithm can solve this for $\Lambda_0(\tau_1)$.
 Then, with $\Lambda_0(\tau_k) = \Lambda_0(\tau_1)$ plugged into the approximation for subgroup level $k > 1$, a root finding algorithm can solve for $\hat{\gamma}_k$.
-In both cases, a unique finite root exists because the left side is strictly between 0 and 1 and the right side decreases strictly from 1 to 0 in the unknown.
+In both cases, a unique finite root exists because the continuity correction in `vignette("framing", package = "retrogroup")` keeps the left side strictly between 0 and 1 and the right side decreases strictly from 1 to 0 in the unknown.
 
 ## Conditional expected relative hazard
 
