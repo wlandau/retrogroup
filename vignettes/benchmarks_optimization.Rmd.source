@@ -527,7 +527,9 @@ show_plot(colon_results)
 
 The second figure shows the precision of the mean.
 Points are means over replications, and bars are 95% confidence intervals of the mean difference.
-If a confidence interval excludes zero, the mean differs from its target by more than Monte Carlo error can explain, so the optimizer is biased for that subgroup level.
+If a confidence interval excludes zero, the mean differs from its target by more than Monte Carlo error can explain.
+If the difference is small (e.g. on the order of `r tolerance` or less), then the difference is within the tolerance in this simulation study and thus negligible.
+Otherwise, the optimizer may have a problematic level of bias for that subgroup level.
 
 ```{r colon-mean-plot, echo = FALSE, fig.height = 5, fig.alt = "Column of dot-and-interval panels for the hazard ratio. Rows are the methods, and each panel has one horizontal 95% confidence interval of the mean per colon subgroup level, plotted as mean optimized estimate minus target with a vertical reference line at zero. Intervals that exclude zero are red, and the rest are blue.", fig.cap = "Colon cancer example: mean optimized estimate minus target of the hazard ratio for each subgroup level and method. Points are means over replications, and bars are 95% confidence intervals of the mean. A red interval excludes zero, which means the optimizer is biased for that subgroup level beyond Monte Carlo error."}
 show_mean_plot(colon_results)

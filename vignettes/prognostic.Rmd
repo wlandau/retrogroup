@@ -38,7 +38,7 @@ tolerance <- 1e-3     # Stop when the loss falls below this value. Full scale: 1
 
 </details>
 
-Rendered on 2026-11-20 with `retrogroup` 0.0.3 at commit [ded4aa8](https://github.com/wlandau/retrogroup/commit/ded4aa8d389943ccc35799266ead1b2c2fdb5022).
+Rendered on 2026-11-30 with `retrogroup` 0.0.3 at commit [35499a3](https://github.com/wlandau/retrogroup/commit/35499a31344cbeee5fe869dcfd04c50e255d984f).
 
 ## Purpose
 
@@ -440,22 +440,22 @@ The table compares the true prognostic hazard ratio of each subgroup level with 
 
 |Subgroup                    |Method        |Stage     | True HR| Mean HR|    Mean 95% CI| Coverage|
 |:---------------------------|:-------------|:---------|-------:|-------:|--------------:|--------:|
-|age: 60 or over vs under 60 |Unconstrained |Sampled   |   1.285|   1.010| (0.745, 1.371)|    0.642|
-|age: 60 or over vs under 60 |Unconstrained |Optimized |   1.285|   1.189| (0.874, 1.617)|    0.990|
-|age: 60 or over vs under 60 |Constrained   |Sampled   |   1.285|   1.006| (0.741, 1.364)|    0.628|
-|age: 60 or over vs under 60 |Constrained   |Optimized |   1.285|   1.229| (0.903, 1.672)|    1.000|
-|node4: yes vs no            |Unconstrained |Sampled   |   2.459|   1.004| (0.713, 1.415)|    0.000|
-|node4: yes vs no            |Unconstrained |Optimized |   2.459|   1.514| (1.108, 2.067)|    0.043|
-|node4: yes vs no            |Constrained   |Sampled   |   2.459|   1.018| (0.724, 1.432)|    0.001|
-|node4: yes vs no            |Constrained   |Optimized |   2.459|   2.114| (1.547, 2.889)|    1.000|
-|sex: male vs female         |Unconstrained |Sampled   |   1.076|   1.010| (0.745, 1.368)|    0.924|
-|sex: male vs female         |Unconstrained |Optimized |   1.076|   1.077| (0.795, 1.458)|    0.998|
-|sex: male vs female         |Constrained   |Sampled   |   1.076|   1.012| (0.748, 1.371)|    0.930|
-|sex: male vs female         |Constrained   |Optimized |   1.076|   1.093| (0.807, 1.480)|    1.000|
+|age: 60 or over vs under 60 |Unconstrained |Sampled   |   1.285|   1.256| (0.923, 1.710)|    0.954|
+|age: 60 or over vs under 60 |Unconstrained |Optimized |   1.285|   1.233| (0.907, 1.676)|    0.985|
+|age: 60 or over vs under 60 |Constrained   |Sampled   |   1.285|   1.254| (0.922, 1.706)|    0.952|
+|age: 60 or over vs under 60 |Constrained   |Optimized |   1.285|   1.209| (0.890, 1.643)|    0.987|
+|node4: yes vs no            |Unconstrained |Sampled   |   2.459|   2.232| (1.630, 3.057)|    0.906|
+|node4: yes vs no            |Unconstrained |Optimized |   2.459|   2.091| (1.528, 2.862)|    0.886|
+|node4: yes vs no            |Constrained   |Sampled   |   2.459|   2.204| (1.610, 3.017)|    0.890|
+|node4: yes vs no            |Constrained   |Optimized |   2.459|   2.012| (1.467, 2.759)|    0.796|
+|sex: male vs female         |Unconstrained |Sampled   |   1.076|   1.153| (0.851, 1.562)|    0.947|
+|sex: male vs female         |Unconstrained |Optimized |   1.076|   1.059| (0.782, 1.434)|    0.956|
+|sex: male vs female         |Constrained   |Sampled   |   1.076|   1.146| (0.846, 1.552)|    0.939|
+|sex: male vs female         |Constrained   |Optimized |   1.076|   1.039| (0.767, 1.406)|    0.956|
 
 
 
-The model could not be fit in 1 replicate datasets, which are excluded from the table and figure.
+The model could not be fit in 2 replicate datasets, which are excluded from the table and figure.
 
 The figure compares the replicates with the truth.
 The top row of each panel is the true prognostic hazard ratio with its 95% confidence interval, and the dashed line marks it.
