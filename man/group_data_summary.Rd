@@ -23,12 +23,14 @@ number of patients to assign to each level of the reconstructed
 subgroup variable, usually taken from the publication. See the
 details section for when these counts may differ from the publication.
 The column must contain
-strictly positive whole numbers with no missing values.}
+strictly positive integers with no missing values.}
 
 \item{events}{Character string, name of the column in \code{data} with the
-assumed number of events in each level of the subgroup variable.
-The column must be numeric, finite, and nonnegative with no missing
-values. Alternatively, \code{NULL} to set every \code{events} value
+number of events to assign to each level of the reconstructed
+subgroup variable. The column must contain non-negative integers with
+no missing values, each at most the number of patients in the level.
+The event counts must have the same total for every subgroup
+variable. Alternatively, \code{NULL} to set every \code{events} value
 to \code{NA} and approximate the event counts later with
 \code{\link[=group_data_events]{group_data_events()}}.}
 
@@ -45,8 +47,8 @@ A tibble with one row per subgroup level, in the same order as
 \item \code{level}: character, level of the subgroup variable.
 \item \code{patients}: integer, number of patients \eqn{n_k} in the subgroup
 level.
-\item \code{events}: numeric, assumed number of events \eqn{e_k} in the
-subgroup level, or \code{NA} if \code{events} is \code{NULL}.
+\item \code{events}: integer, number of events \eqn{e_k} in the subgroup level,
+or \code{NA} if \code{events} is \code{NULL}.
 \item \code{hazard_ratio}: numeric, assumed hazard ratio
 \eqn{\exp(\beta_k)} of treatment versus control in the subgroup
 level.
@@ -78,14 +80,15 @@ recover the true counts from the clinical study. Please disclose that
 decision transparently wherever the reconstructed data or downstream
 results are reported.
 
-Each event count must be nonnegative. Event counts need not be whole
-numbers, need not add up to the number of events in the patient-level
-data, and may exceed the number of patients of the level.
-\code{retrogroup} only uses them to estimate prognostic effects, as in
+Likewise, the event counts must have the same total for every
+subgroup variable, and each level must satisfy
+\eqn{0 \le e_k \le n_k}. \code{retrogroup} uses the event counts to
+estimate prognostic effects, as in
 \code{vignette("estimates", package = "retrogroup")}. See the "Event
 counts" section of \code{vignette("framing", package = "retrogroup")} for
-how to choose event counts, and \code{\link[=group_data_events]{group_data_events()}} for approximating them from
-confidence intervals when the publication does not report them.
+how to choose event counts, and \code{\link[=group_data_events]{group_data_events()}} for
+approximating them from confidence intervals when the publication
+does not report them.
 For that purpose, \code{events = NULL} skips the checks on event counts
 and sets every \code{events} value to \code{NA}. Such a summary is only valid
 input to \code{\link[=group_data_events]{group_data_events()}}. Every other function rejects it.

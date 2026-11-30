@@ -50,8 +50,10 @@ hazard ratios in \code{summary}, after clamping each event count to between
 Breslow estimate that uses the prognostic effects.
 
 The total number of patients of every subgroup variable in
-\code{summary} must equal the number of rows of \code{patient}. See the details
-of \code{\link[=group_data_summary]{group_data_summary()}} for how to choose the counts.
+\code{summary} must equal the number of rows of \code{patient}, and the total
+number of events of every subgroup variable must equal the number of
+events in \code{patient}. See the details of \code{\link[=group_data_summary]{group_data_summary()}} for how
+to choose the counts.
 }
 \examples{
   patient <- group_data_patient(

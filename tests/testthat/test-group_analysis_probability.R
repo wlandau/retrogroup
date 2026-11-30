@@ -70,16 +70,16 @@ test_that("group_analysis_probability() uses the event counts", {
   summary <- data$summary
   x <- group_analysis_probability(data$patient, summary)
   rows <- summary$variable == "node4"
-  summary$events[rows] <- rev(summary$events[rows])
+  summary$events[rows] <- summary$events[rows] + c(50L, -50L)
   y <- group_analysis_probability(data$patient, summary)
   expect_false(isTRUE(all.equal(x$node4, y$node4)))
   expect_equal(x$age, y$age)
 })
 
-test_that("group_analysis_probability() allows any nonnegative event counts", {
+test_that("group_analysis_probability() allows zero event counts", {
   data <- probability_small()
   summary <- data$summary
-  summary$events <- c(0, 4, 1.5, 0, 10)
+  summary$events <- c(0L, 4L, 1L, 0L, 3L)
   x <- group_analysis_probability(data$patient, summary)
   expect_true(all(vapply(x, \(p) all(is.finite(p)), logical(1))))
 })
@@ -273,6 +273,18 @@ test_that("group_analysis_probability() checks patient and summary together", {
   expect_error(
     group_analysis_probability(data$patient, summary),
     "nrow\\(patient\\) = 6. Totals by subgroup variable: age = 7, sex = 7",
+    class = "retrogroup_error"
+  )
+  summary <- data$summary
+  summary$events <- c(2L, 3L, 1L, 2L, 2L)
+  expect_error(
+    group_analysis_probability(data$patient, summary),
+    "must equal the number of events in patient",
+    class = "retrogroup_error"
+  )
+  expect_error(
+    group_analysis_probability(data$patient, summary),
+    "sum\\(patient\\$event\\) = 4. Totals by subgroup variable: age = 5, sex = 5",
     class = "retrogroup_error"
   )
 })

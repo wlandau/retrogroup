@@ -6,7 +6,7 @@
 #'   publications that do not report subgroup event counts.
 #' @details `group_data_events()` implements
 #'   `vignette("events", package = "retrogroup")`, separately for each
-#'   subgroup level. Assuming the confidence interval of each hazard
+#'   subgroup variable. Assuming the confidence interval of each hazard
 #'   ratio is a Wald interval that is symmetric on the log scale, and using
 #'   the variance approximation of Schoenfeld (1983) as in Parmar et al.
 #'   (1998), the approximate
@@ -19,15 +19,21 @@
 #'   \eqn{\bar{z}} is the proportion of patients in `patient` randomized to
 #'   treatment.
 #'
-#'   `group_data_events()` returns these approximate event counts as is.
-#'   They are generally not whole numbers, they do not necessarily add up
-#'   to the total number of events in `patient`, and they may exceed the
-#'   number of patients of the level. This may be sufficient for
-#'   estimating prognostic effects, as in
-#'   `vignette("estimates", package = "retrogroup")`, but the final choice
-#'   is your responsibility. Please disclose the event counts used and how
-#'   they were chosen wherever the reconstructed data or downstream results
-#'   are reported.
+#'   The approximate counts do not necessarily add up to the total number
+#'   of events in `patient`, and they may exceed the number of patients
+#'   of the level. So `group_data_events()` rounds each
+#'   \eqn{\hat{e}_k} to the nearest integer and clamps it to between 0
+#'   and \eqn{n_k}. Then it makes passes over the levels in the order of
+#'   `summary`, adding 1 to (or subtracting 1 from) each level that has
+#'   room, until the counts of each subgroup variable add up to the total
+#'   number of events in `patient`. The result satisfies all the
+#'   requirements on event counts of [group_data_summary()].
+#'
+#'   This is only one of many possible ways to choose event counts. The
+#'   choice is a decision about the reconstruction, and it is your
+#'   responsibility. Please disclose the event counts used and how they
+#'   were chosen wherever the reconstructed data or downstream results are
+#'   reported.
 #'
 #'   `summary` must satisfy the requirements of
 #'   [group_analysis_probability()], except that its event counts are
@@ -35,8 +41,7 @@
 #'   with `events = NULL`.
 #' @return A tibble with the same rows and columns as the output of
 #'   [group_data_summary()], in the same order as `summary`. The `events`
-#'   column has the approximate event counts \eqn{\hat{e}_k}, without rounding.
-#'   All other columns are the
+#'   column has the reconciled event counts. All other columns are the
 #'   same as in `summary`.
 #' @references
 #'   Parmar MKB, Torri V, Stewart L (1998). Extracting summary statistics
@@ -82,14 +87,25 @@
 group_data_events <- function(patient, summary, bound, confidence = 0.95) {
   assert_probability_patient(patient)
   assert_probability_summary(summary, events = FALSE)
-  assert_probability_joint(patient, summary)
+  assert_probability_joint(patient, summary, events = FALSE)
   assert_data_events(summary, bound, confidence)
-  events <- events_approximate(
+  estimate <- events_approximate(
     hazard_ratio = summary$hazard_ratio,
     bound = bound,
     proportion = mean(patient$treatment),
     confidence = confidence
   )
+  events <- integer(nrow(summary))
+  total <- sum(patient$event)
+  for (variable in unique(summary$variable)) {
+    rows <- summary$variable == variable
+    events[rows] <- events_adjust(
+      estimate = estimate[rows],
+      n = summary$patients[rows],
+      total = total,
+      variable = variable
+    )
+  }
   tibble::tibble(
     variable = as.character(summary$variable),
     level = as.character(summary$level),
@@ -99,11 +115,11 @@ group_data_events <- function(patient, summary, bound, confidence = 0.95) {
   )
 }
 
-#' @title Approximate event counts
+#' @title Approximate event counts before adjustment
 #' @noRd
 #' @return Numeric vector with one element per subgroup level: the
 #'   approximate number of events \eqn{\hat{e}_k} from the Schoenfeld
-#'   variance approximation.
+#'   variance approximation, before rounding and adjustment.
 #' @param hazard_ratio Numeric vector, assumed hazard ratio of each level.
 #' @param bound Numeric vector, lower or upper confidence bound of the
 #'   hazard ratio of each level.
@@ -120,6 +136,59 @@ group_data_events <- function(patient, summary, bound, confidence = 0.95) {
 events_approximate <- function(hazard_ratio, bound, proportion, confidence) {
   c <- stats::qnorm(1 - (1 - confidence) / 2)
   c^2 / (proportion * (1 - proportion) * (log(bound) - log(hazard_ratio))^2)
+}
+
+#' @title Reconcile approximate event counts
+#' @noRd
+#' @return Integer vector with one element per level of one subgroup
+#'   variable: the event counts, with sum `total` and each element between
+#'   0 and the corresponding element of `n`.
+#' @details Rounds `estimate` to integers, clamps each element to
+#'   between 0 and `n`, then makes passes over the levels in order. Each
+#'   pass adds 1 to (or subtracts 1 from) each level with room, in order,
+#'   until the sum equals `total`.
+#' @param estimate Numeric vector, approximate event count of each level.
+#' @param n Integer vector, number of patients of each level.
+#' @param total Non-negative integer, the total number of events.
+#' @param variable Character string, name of the subgroup variable for
+#'   error messages.
+#' @examples
+#'   events_adjust(c(10.4, 3.6, 0.2), n = c(20L, 4L, 6L), total = 12L)
+#'   events_adjust(c(10.4, 3.6, 0.2), n = c(20L, 4L, 6L), total = 20L)
+events_adjust <- function(estimate, n, total, variable = "variable") {
+  n <- as.integer(n)
+  if (total < 0L || total > sum(n)) {
+    throw_error(
+      c(
+        paste(
+          "The total number of events must be non-negative and at most",
+          "the number of patients of each subgroup variable."
+        ),
+        x = paste0(
+          "Subgroup variable \"",
+          variable,
+          "\" has ",
+          sum(n),
+          " patients, but there are ",
+          total,
+          " events."
+        )
+      )
+    )
+  }
+  events <- as.integer(pmin(pmax(round(estimate), 0), n))
+  difference <- total - sum(events)
+  while (difference != 0L) {
+    open <- if (difference > 0L) {
+      which(events < n)
+    } else {
+      which(events > 0L)
+    }
+    change <- open[seq_len(min(abs(difference), length(open)))]
+    events[change] <- events[change] + as.integer(sign(difference))
+    difference <- total - sum(events)
+  }
+  events
 }
 
 #' @title Validate the arguments of `group_data_events()`

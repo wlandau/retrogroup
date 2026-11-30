@@ -132,7 +132,8 @@ In all cases, any downstream subgroup analyses should explicitly state the subgr
 
 ### Event counts
 
-Each $e_k$ must be nonnegative.
+We assume $\sum_{i = 1}^n d_i = \sum_{k = 1}^K e_k$: the sum of the subgroup event counts equals the total number of events in the patient-level data.
+Each $e_k$ must be a non-negative integer that does not exceed $n_k$.
 
 Published event counts are the natural starting point, but they may not suit values of $n_k$ that differ from the published patient counts.
 In that case, one of many possible approaches is to preserve the published event fraction of each level by multiplying it by the chosen $n_k$.

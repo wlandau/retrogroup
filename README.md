@@ -87,7 +87,6 @@ group_example_summary()
 `group_data_patient()` and `group_data_summary()` check the input data for consistency and convert it to the standard format the rest of the package expects.
 You supply the column names of your own data and state which study arm is the treatment arm.
 In the summary, the patient counts must add up to the number of patients in the patient-level data for every subgroup variable.
-The event counts only need to be nonnegative: `retrogroup` uses them only to estimate the prognostic effect of each subgroup level ([Estimates of unknown model parameters](https://wlandau.github.io/retrogroup/articles/estimates.html)), so they may be fractional and need not add up to the number of events in the patient-level data.
 
 ``` r
 patient <- group_data_patient(
@@ -126,7 +125,7 @@ summary_no_events <- group_data_summary(
 ```
 
 Then pass either the lower or the upper confidence bound of each hazard ratio to `group_data_events()`.
-It returns a new summary object with the approximate event counts as is, without rounding or reconciling them.
+It returns a new summary object with approximate event counts.
 
 ``` r
 summary_approximate <- group_data_events(
@@ -137,18 +136,16 @@ summary_approximate <- group_data_events(
 summary_approximate
 #> # A tibble: 6 × 5
 #>   variable level      patients events hazard_ratio
-#>   <chr>    <chr>         <int>  <dbl>        <dbl>
-#> 1 age      under 60        280   127.        0.844
-#> 2 age      60 or over      339   157.        0.579
-#> 3 node4    no              453   171.        0.659
-#> 4 node4    yes             166   111.        0.732
-#> 5 sex      female          312   152.        0.863
-#> 6 sex      male            307   125.        0.519
+#>   <chr>    <chr>         <int>  <int>        <dbl>
+#> 1 age      under 60        280    131        0.844
+#> 2 age      60 or over      339    160        0.579
+#> 3 node4    no              453    176        0.659
+#> 4 node4    yes             166    115        0.732
+#> 5 sex      female          312    159        0.863
+#> 6 sex      male            307    132        0.519
 ```
 
 The approximate event counts are close to the true counts in `summary`, but they are not exact.
-They are not whole numbers, and within each subgroup variable, they do not add up to the 291 events in `patient`.
-This may be sufficient for estimating prognostic effects, but the final choice is yours.
 Choosing event counts is a decision about the reconstruction, so please disclose the counts used and how they were chosen.
 See [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html) for the method.
 The rest of this example uses `summary`, which has the true event counts.
@@ -221,7 +218,7 @@ The optimized dataset matches the assumed patient counts and hazard ratios in `s
 summary
 #> # A tibble: 6 × 5
 #>   variable level      patients events hazard_ratio
-#>   <chr>    <chr>         <int>  <dbl>        <dbl>
+#>   <chr>    <chr>         <int>  <int>        <dbl>
 #> 1 age      under 60        280    129        0.844
 #> 2 age      60 or over      339    162        0.579
 #> 3 node4    no              453    177        0.659

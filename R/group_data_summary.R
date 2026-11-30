@@ -24,14 +24,15 @@
 #'   decision transparently wherever the reconstructed data or downstream
 #'   results are reported.
 #'
-#'   Each event count must be nonnegative. Event counts need not be whole
-#'   numbers, need not add up to the number of events in the patient-level
-#'   data, and may exceed the number of patients of the level.
-#'   `retrogroup` only uses them to estimate prognostic effects, as in
+#'   Likewise, the event counts must have the same total for every
+#'   subgroup variable, and each level must satisfy
+#'   \eqn{0 \le e_k \le n_k}. `retrogroup` uses the event counts to
+#'   estimate prognostic effects, as in
 #'   `vignette("estimates", package = "retrogroup")`. See the "Event
 #'   counts" section of `vignette("framing", package = "retrogroup")` for
-#'   how to choose event counts, and [group_data_events()] for approximating them from
-#'   confidence intervals when the publication does not report them.
+#'   how to choose event counts, and [group_data_events()] for
+#'   approximating them from confidence intervals when the publication
+#'   does not report them.
 #'   For that purpose, `events = NULL` skips the checks on event counts
 #'   and sets every `events` value to `NA`. Such a summary is only valid
 #'   input to [group_data_events()]. Every other function rejects it.
@@ -41,8 +42,8 @@
 #'   * `level`: character, level of the subgroup variable.
 #'   * `patients`: integer, number of patients \eqn{n_k} in the subgroup
 #'     level.
-#'   * `events`: numeric, assumed number of events \eqn{e_k} in the
-#'     subgroup level, or `NA` if `events` is `NULL`.
+#'   * `events`: integer, number of events \eqn{e_k} in the subgroup level,
+#'     or `NA` if `events` is `NULL`.
 #'   * `hazard_ratio`: numeric, assumed hazard ratio
 #'     \eqn{\exp(\beta_k)} of treatment versus control in the subgroup
 #'     level.
@@ -59,11 +60,13 @@
 #'   subgroup variable, usually taken from the publication. See the
 #'   details section for when these counts may differ from the publication.
 #'   The column must contain
-#'   strictly positive whole numbers with no missing values.
+#'   strictly positive integers with no missing values.
 #' @param events Character string, name of the column in `data` with the
-#'   assumed number of events in each level of the subgroup variable.
-#'   The column must be numeric, finite, and nonnegative with no missing
-#'   values. Alternatively, `NULL` to set every `events` value
+#'   number of events to assign to each level of the reconstructed
+#'   subgroup variable. The column must contain non-negative integers with
+#'   no missing values, each at most the number of patients in the level.
+#'   The event counts must have the same total for every subgroup
+#'   variable. Alternatively, `NULL` to set every `events` value
 #'   to `NA` and approximate the event counts later with
 #'   [group_data_events()].
 #' @param hazard_ratio Character string, name of the column in `data`
@@ -100,9 +103,9 @@ group_data_summary <- function(
     level = as.character(data[[level]]),
     patients = as.integer(data[[patients]]),
     events = if (is.null(events)) {
-      rep(NA_real_, nrow(data))
+      rep(NA_integer_, nrow(data))
     } else {
-      as.numeric(data[[events]])
+      as.integer(data[[events]])
     },
     hazard_ratio = as.numeric(data[[hazard_ratio]])
   )
@@ -203,7 +206,7 @@ assert_data_summary <- function(
     )
   }
   # patients
-  values <- data[[patients]]
+  n <- values <- data[[patients]]
   label <- paste0("column \"", patients, "\" (patients)")
   if (!is.numeric(values)) {
     throw_error(paste(label, "must be numeric."))
@@ -212,7 +215,7 @@ assert_data_summary <- function(
     throw_error(paste(label, "must be finite with no missing values."))
   }
   if (any(values != round(values))) {
-    throw_error(paste(label, "must contain whole numbers."))
+    throw_error(paste(label, "must contain integers."))
   }
   if (any(values <= 0)) {
     throw_error(paste(label, "must be strictly positive."))
@@ -241,7 +244,7 @@ assert_data_summary <- function(
   }
   # events
   if (!is.null(events)) {
-    assert_summary_events(data[[events]], events)
+    assert_summary_events(data[[events]], events, variables, levels, n)
   }
   # hazard_ratio
   values <- data[[hazard_ratio]]
@@ -273,10 +276,27 @@ assert_data_summary <- function(
 #'   invalid.
 #' @param values The column of event counts.
 #' @param events Character string, name of the column of event counts.
+#' @param variables Character vector, subgroup variable of each row.
+#' @param levels Character vector, level of each row.
+#' @param n Numeric vector, number of patients of each row.
 #' @examples
-#'   assert_summary_events(c(2, 0, 1.5, 7), "events")
-#'   try(assert_summary_events(c(2, -1), "events"))
-assert_summary_events <- function(values, events) {
+#'   assert_summary_events(
+#'     c(2L, 0L, 1L, 1L),
+#'     "events",
+#'     c("age", "age", "sex", "sex"),
+#'     c("young", "old", "female", "male"),
+#'     c(3L, 2L, 2L, 3L)
+#'   )
+#'   try(
+#'     assert_summary_events(
+#'       c(0L, 3L, 1L, 2L),
+#'       "events",
+#'       c("age", "age", "sex", "sex"),
+#'       c("young", "old", "female", "male"),
+#'       c(3L, 2L, 2L, 3L)
+#'     )
+#'   )
+assert_summary_events <- function(values, events, variables, levels, n) {
   label <- paste0("column \"", events, "\" (events)")
   if (!is.numeric(values)) {
     throw_error(paste(label, "must be numeric."))
@@ -284,8 +304,52 @@ assert_summary_events <- function(values, events) {
   if (anyNA(values) || !all(is.finite(values))) {
     throw_error(paste(label, "must be finite with no missing values."))
   }
-  if (any(values < 0)) {
-    throw_error(paste(label, "must be nonnegative."))
+  if (any(values != round(values))) {
+    throw_error(paste(label, "must contain integers."))
+  }
+  invalid <- values < 0 | values > n
+  if (any(invalid)) {
+    throw_error(
+      c(
+        paste(
+          label,
+          "must be non-negative and at most the number of patients",
+          "in each subgroup level."
+        ),
+        x = paste0(
+          "Invalid subgroup level(s): ",
+          paste0(
+            variables[invalid],
+            " = \"",
+            levels[invalid],
+            "\" (",
+            values[invalid],
+            " events, ",
+            n[invalid],
+            " patients)",
+            collapse = ", "
+          ),
+          "."
+        )
+      )
+    )
+  }
+  totals <- tapply(values, variables, sum)[unique(variables)]
+  if (length(unique(totals)) > 1L) {
+    throw_error(
+      c(
+        paste(
+          "The total number of events must be the same",
+          "for every subgroup variable."
+        ),
+        x = paste0(
+          "Totals by subgroup variable: ",
+          paste(names(totals), "=", totals, collapse = ", "),
+          "."
+        ),
+        i = message_count_adjustment("event")
+      )
+    )
   }
   invisible()
 }

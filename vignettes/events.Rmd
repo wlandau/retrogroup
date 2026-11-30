@@ -32,6 +32,8 @@ The method takes the following as input:
 2. $b_k$, either the upper or lower bound of a two-sided confidence interval for $\exp(\beta_k)$, for each level $k = 1, \ldots, K$.
 3. The confidence level $1 - \alpha$ of the two-sided confidence interval.
 4. The treatment assignments $z_i$ for each patient $i = 1, \ldots, n$.
+5. The event indicator $d_i$ for each patient $i = 1, \ldots, n$.
+6. The subgroup sample sizes $n_1, \ldots, n_K$.
 
 We assume the confidence interval is a Wald interval that is symmetric on the log scale, as is standard for hazard ratios from a Cox model.
 Then we can log-transform $b_k$ to obtain an analogous confidence bound for the log hazard ratio $\beta_k$:
@@ -76,16 +78,20 @@ First, the variance approximation is most accurate when $\beta_k$ is close to 0 
 Second, the treatment allocation within level $k$ may differ from the overall proportion $\bar{z}$, especially in small subgroups.
 Third, publications round hazard ratios and confidence bounds, usually to two decimal places, which can change $e_k$ noticeably when the confidence interval is narrow.
 
-`group_data_events()` returns these approximate event counts as is.
-They are generally not integers, they do not necessarily sum to the total number of events in the patient-level data, and they may exceed the subgroup sample sizes.
-This may be sufficient for estimating prognostic effects (see
-`vignette("estimates", package = "retrogroup")`), but the final choice is the responsibility of the statistician.
-Any downstream subgroup analyses should explicitly state the subgroup event counts used and how they were chosen.
+These approximate event counts are generally not integers, they do not necessarily sum to the total number of events in the patient-level data, and they may exceed the subgroup sample sizes.
+So `retrogroup` reconciles them deterministically, separately for each subgroup variable.
+First, it rounds each approximate count to the nearest integer and clamps it to the interval $[0, n_k]$.
+Then it makes passes over the levels $k = 1, \ldots, K$ in order.
+In each pass, it adds 1 to each level with $e_k < n_k$ if the counts sum to less than $\sum_{i = 1}^n d_i$, or subtracts 1 from each level with $e_k > 0$ if they sum to more, stopping as soon as $\sum_{k = 1}^K e_k = \sum_{i = 1}^n d_i$.
+The result satisfies $0 \le e_k \le n_k$ for each level $k$.
+A solution exists if and only if $\sum_{i = 1}^n d_i \le \sum_{k = 1}^K n_k$, which always holds when $\sum_{k = 1}^K n_k = n$.
+This is only one of many possible ways to reconcile the counts.
+The final choice is up to the judgment of the statistician, and any downstream subgroup analyses should explicitly state the subgroup event counts used and how they were chosen.
 
 ## Usage
 
 `group_data_events(patient, summary, bound, confidence = 0.95)` takes the output of `group_data_patient()`, the output of `group_data_summary()` with `events = NULL`, a vector `bound` of confidence bounds $b_k$ with one element per row of `summary`, and the confidence level $1 - \alpha$.
-It returns a copy of `summary` with the approximate event counts, ready for the rest of the workflow.
+It returns a copy of `summary` with the reconciled event counts, ready for the rest of the workflow.
 
 ```{r}
 patient <- group_data_patient(

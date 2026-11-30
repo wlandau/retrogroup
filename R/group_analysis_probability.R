@@ -21,8 +21,10 @@
 #'   Breslow estimate that uses the prognostic effects.
 #'
 #'   The total number of patients of every subgroup variable in
-#'   `summary` must equal the number of rows of `patient`. See the details
-#'   of [group_data_summary()] for how to choose the counts.
+#'   `summary` must equal the number of rows of `patient`, and the total
+#'   number of events of every subgroup variable must equal the number of
+#'   events in `patient`. See the details of [group_data_summary()] for how
+#'   to choose the counts.
 #' @return A named list with one element per subgroup variable, in the
 #'   order the subgroup variables first appear in `summary$variable`.
 #'   Each element is a numeric matrix of the estimated posterior
@@ -268,6 +270,8 @@ assert_probability_summary <- function(summary, events = TRUE) {
 #' @return `NULL` (invisibly). Throws an error if `patient` and `summary`
 #'   are inconsistent with each other.
 #' @inheritParams group_analysis_probability
+#' @param events Logical, whether to check the total number of events.
+#'   `FALSE` skips that check, for [group_data_events()].
 #' @examples
 #'   patient <- group_data_patient(
 #'     group_example_patient(),
@@ -279,7 +283,7 @@ assert_probability_summary <- function(summary, events = TRUE) {
 #'   summary <- group_example_summary()
 #'   assert_probability_joint(patient, summary)
 #'   try(assert_probability_joint(patient[1:10, ], summary))
-assert_probability_joint <- function(patient, summary) {
+assert_probability_joint <- function(patient, summary, events = TRUE) {
   variables <- unique(summary$variable)
   totals <- tapply(summary$patients, summary$variable, sum)[variables]
   if (any(totals != nrow(patient))) {
@@ -297,6 +301,28 @@ assert_probability_joint <- function(patient, summary) {
           "."
         ),
         i = message_count_adjustment()
+      )
+    )
+  }
+  if (!events) {
+    return(invisible())
+  }
+  events <- tapply(summary$events, summary$variable, sum)[variables]
+  if (any(events != sum(patient$event))) {
+    throw_error(
+      c(
+        paste(
+          "The total number of events of every subgroup variable",
+          "in summary must equal the number of events in patient."
+        ),
+        x = paste0(
+          "sum(patient$event) = ",
+          sum(patient$event),
+          ". Totals by subgroup variable: ",
+          paste(names(events), "=", events, collapse = ", "),
+          "."
+        ),
+        i = message_count_adjustment("event")
       )
     )
   }

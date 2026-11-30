@@ -382,7 +382,7 @@ assert_optimize_arguments <- function(
       iterations < 0 ||
       iterations != round(iterations)
   ) {
-    throw_error("iterations must be a single non-negative whole number.")
+    throw_error("iterations must be a single non-negative integer.")
   }
   if (
     !is.numeric(tolerance) ||

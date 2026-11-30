@@ -62,7 +62,7 @@
 #'   levels whose levels are those of the subgroup variable in
 #'   `summary$level`, in the same order. All other columns are unchanged.
 #' @inheritParams group_analysis_probability
-#' @param iterations Non-negative whole number, the maximum number of
+#' @param iterations Non-negative integer, the maximum number of
 #'   iterations for each subgroup variable. A flip step fits one Cox model
 #'   per subgroup level, and a swap step fits two Cox models.
 #' @param tolerance Non-negative number on the linear (natural) scale of

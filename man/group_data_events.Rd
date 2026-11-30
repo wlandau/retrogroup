@@ -27,8 +27,7 @@ strictly positive, and different from the hazard ratio of its level.}
 \value{
 A tibble with the same rows and columns as the output of
 \code{\link[=group_data_summary]{group_data_summary()}}, in the same order as \code{summary}. The \code{events}
-column has the approximate event counts \eqn{\hat{e}_k}, without rounding.
-All other columns are the
+column has the reconciled event counts. All other columns are the
 same as in \code{summary}.
 }
 \description{
@@ -39,7 +38,7 @@ publications that do not report subgroup event counts.
 \details{
 \code{group_data_events()} implements
 \code{vignette("events", package = "retrogroup")}, separately for each
-subgroup level. Assuming the confidence interval of each hazard
+subgroup variable. Assuming the confidence interval of each hazard
 ratio is a Wald interval that is symmetric on the log scale, and using
 the variance approximation of Schoenfeld (1983) as in Parmar et al.
 (1998), the approximate
@@ -52,15 +51,21 @@ normal distribution for \code{confidence} \eqn{= 1 - \alpha}, and
 \eqn{\bar{z}} is the proportion of patients in \code{patient} randomized to
 treatment.
 
-\code{group_data_events()} returns these approximate event counts as is.
-They are generally not whole numbers, they do not necessarily add up
-to the total number of events in \code{patient}, and they may exceed the
-number of patients of the level. This may be sufficient for
-estimating prognostic effects, as in
-\code{vignette("estimates", package = "retrogroup")}, but the final choice
-is your responsibility. Please disclose the event counts used and how
-they were chosen wherever the reconstructed data or downstream results
-are reported.
+The approximate counts do not necessarily add up to the total number
+of events in \code{patient}, and they may exceed the number of patients
+of the level. So \code{group_data_events()} rounds each
+\eqn{\hat{e}_k} to the nearest integer and clamps it to between 0
+and \eqn{n_k}. Then it makes passes over the levels in the order of
+\code{summary}, adding 1 to (or subtracting 1 from) each level that has
+room, until the counts of each subgroup variable add up to the total
+number of events in \code{patient}. The result satisfies all the
+requirements on event counts of \code{\link[=group_data_summary]{group_data_summary()}}.
+
+This is only one of many possible ways to choose event counts. The
+choice is a decision about the reconstruction, and it is your
+responsibility. Please disclose the event counts used and how they
+were chosen wherever the reconstructed data or downstream results are
+reported.
 
 \code{summary} must satisfy the requirements of
 \code{\link[=group_analysis_probability]{group_analysis_probability()}}, except that its event counts are

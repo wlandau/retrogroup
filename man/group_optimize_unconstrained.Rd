@@ -18,7 +18,7 @@ group_optimize_unconstrained(
 \item{summary}{Summary subgroup statistics, the output of
 \code{\link[=group_data_summary]{group_data_summary()}}.}
 
-\item{iterations}{Non-negative whole number, the maximum number of
+\item{iterations}{Non-negative integer, the maximum number of
 iterations for each subgroup variable. A flip step fits one Cox model
 per subgroup level, and a swap step fits two Cox models.}
 

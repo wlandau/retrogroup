@@ -69,7 +69,7 @@ P(d = 0 \mid x, z) &\approx S(\tau_x \mid x, z) \\
 $$
 
 In addition, we can approximate the marginal probability using the assumed event count $e_k$ and the number of patients $n_k$ in subgroup level $k$.
-To keep the result strictly between 0 and 1 even if $e_k = 0$ or $e_k \ge n_k$, we first clamp the event count:
+To keep the result strictly between 0 and 1 even if $e_k = 0$ or $e_k = n_k$, we first clamp the event count:
 
 $$
 \tilde{e}_k := \max(1/2, \min(e_k, n_k - 1/2))

@@ -64,7 +64,7 @@
 #'   `summary$level`, in the same order. The number of patients in each
 #'   level equals `summary$patients`. All other columns are unchanged.
 #' @inheritParams group_optimize_unconstrained
-#' @param iterations Non-negative whole number, the maximum number of
+#' @param iterations Non-negative integer, the maximum number of
 #'   iterations for each subgroup variable. Each iteration draws one pair
 #'   of patients and fits two Cox models.
 #' @examples
