@@ -141,24 +141,35 @@ $$
 \sum_{i = 1}^n \frac{I(t_i \le t) d_i}{\sum_{j = 1}^n I(t_j \ge t_i) \exp(\gamma_{x_j} + \beta_{x_j} z_j)}
 $$
 
-Because the denominator is summing over patients still at risk at time $t_i$, we can estimate $\exp(\gamma_{x_j} + \beta_{x_j} z_j)$ with its estimated conditional expectation $m_{z_j}(\hat{\Lambda}_0(t_i))$, giving the equation:
+Because the denominator is summing over patients still at risk at time $t_i$, we can estimate $\exp(\gamma_{x_j} + \beta_{x_j} z_j)$ with its estimated conditional expectation $m_{z_j}(H)$, where $H$ is a value of the baseline cumulative hazard at time $t_i$.
+The true value is unknown, so the natural choice of $H$ is the estimate itself.
+In other words, we seek an estimate $\hat{\Lambda}_0(t)$ that satisfies:
 
 $$
-\sum_{i = 1}^n \frac{I(t_i \le t) d_i}{\sum_{j = 1}^n I(t_j \ge t_i) m_{z_j}(\hat{\Lambda}_0(t_i))}
+\hat{\Lambda}_0(t) = \sum_{i = 1}^n \frac{I(t_i \le t) d_i}{\sum_{j = 1}^n I(t_j \ge t_i) m_{z_j}(\hat{\Lambda}_0(t_i))}
 $$
 
-which results in our definition of the estimated baseline cumulative hazard:
+or equivalently:
 
 $$
-\hat{\Lambda}_0(t) := \sum_{i = 1}^n \frac{I(t_i \le t) d_i}{r_{0i} m_0(\hat{\Lambda}_0(t_i)) + r_{1i} m_1(\hat{\Lambda}_0(t_i))}
+\hat{\Lambda}_0(t) = \sum_{i = 1}^n \frac{I(t_i \le t) d_i}{r_{0i} m_0(\hat{\Lambda}_0(t_i)) + r_{1i} m_1(\hat{\Lambda}_0(t_i))}
 $$
 
-where $r_{zi} = \sum_{j = 1}^n I(t_j \ge t_i) I(z_j = z)$ is the number of patients in arm $z$ still at risk at time $t_i$.
+where $r_{zi} := \sum_{j = 1}^n I(t_j \ge t_i) I(z_j = z)$ is the number of patients in arm $z$ still at risk at time $t_i$.
 
-We approximate $\hat{\Lambda}_0(t)$ using a running sum over patients, recalling that $t_1 \le t_2 \le \dots \le t_n$:
+To approximately satisfy this requirement on $\hat{\Lambda}_0(t)$, we accumulate the sum one patient at a time, recalling that $t_1 \le t_2 \le \dots \le t_n$, and in the term for patient $i$ we replace $\hat{\Lambda}_0(t_i)$ with the running sum over the patients before patient $i$.
+For $i = 1, \ldots, n$, define:
 
 $$
-\hat{\Lambda}_0(t) \approx H_{N(t)}
+H_i := H_{i - 1} + \frac{d_i}{r_{0i} m_0(H_{i - 1}) + r_{1i} m_1(H_{i - 1})}
+$$
+
+Also define $H_0 := 0$ so that $m_z(H_0)$ is a prior expectation of $\exp(\hat{\gamma}_x + \beta_x z)$ (a weighted average over the prior probabilities $\pi_k$).
+
+We define the estimated baseline cumulative hazard as:
+
+$$
+\hat{\Lambda}_0(t) := H_{N(t)}
 $$
 
 where $N(t)$ is the number of patients observed up to time $t$:
@@ -166,13 +177,5 @@ where $N(t)$ is the number of patients observed up to time $t$:
 $$
 N(t) := \sum_{i = 1}^n I(t_i \le t)
 $$
-
-and $H_i$ is the running approximation of the cumulative hazard up to the $i$-th patient:
-
-$$
-H_i := H_{i - 1} + \frac{d_i}{r_{0i} m_0(H_{i - 1}) + r_{1i} m_1(H_{i - 1})}
-$$
-
-To initialize this recursion, we define $H_0 := 0$ so $m_z(H_0)$ is a prior expectation of $\exp(\hat{\gamma}_x + \beta_x z)$ (a weighted average over the prior probabilities $\pi_k$).
 
 ## References
