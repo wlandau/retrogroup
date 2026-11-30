@@ -40,7 +40,7 @@ We begin with a right-censored patient-level survival dataset from a randomized 
 The dataset has one row for each patient $i = 1, \ldots, n$ and columns with the following values:
 
 * $z_i$: 1 if randomized to the treatment arm, 0 if randomized to the control arm.
-* $t_i$: time since randomization of the event or censoring.
+* $t_i$: time since randomization of the event or censoring, where patients (rows in the data) are sorted so that $t_1 \le t_2 \le \ldots \le t_n$.
 * $d_i$: 1 if the event occurred, 0 if censored.
 
 Our running example is the adjuvant colon cancer trial of @moertel1990, as distributed in `survival::colon`.
