@@ -19,9 +19,9 @@ knitr::opts_chunk$set(
 library(retrogroup)
 ```
 
-`vignette("model", package = "retrogroup")` defines a survival model and derives the posterior probabiliity that each patient belongs to each subgroup level.
-The estimation of the posterior probabilities depends on estimates of the prognostic effects $\hat\gamma_k$ and the baseline cumulative hazard $\Lambda_0(t)$.
-This vignette derives estimates of both quantities.
+`vignette("model", package = "retrogroup")` defines a survival model and derives the posterior probability that each patient belongs to each subgroup level.
+The estimation of the posterior probabilities depends on estimates of the prognostic effects $\gamma_k$ and the baseline cumulative hazard $\Lambda_0(t)$.
+This vignette derives estimates of both quantities, adding assumptions beyond those of the model only where the estimation needs them.
 
 ## Notation
 
@@ -33,8 +33,7 @@ Along with the notation in `vignette("model", package = "retrogroup")`, define:
 
 ## Prognostic effects
 
-Begin with $P(d = 0 \mid x = k)$, the survival probability in subgroup level $k$.
-This is the probability that a patient survives the entire study.
+Begin with $P(d = 0 \mid x = k)$, the probability that a patient in subgroup level $k$ is censored.
 Expand it using the law of total probability:
 
 $$
@@ -44,7 +43,7 @@ P(d = 0 \mid x = k) &= P(d = 0 \mid x = k, z = 0) P(z = 0 \mid x = k) \\
 \end{aligned}
 $$
 
-Randomization makes treatment assignment independent of subgroup level, so $P(z = 0 \mid x = k) = P(z = 0) = 1 - P(z = 1)$ and $P(z = 1 \mid x = k) = P(z = 1) = \bar{z}$, where:
+Randomization makes treatment assignment independent of subgroup level, so $P(z = 0 \mid x = k) = P(z = 0) = 1 - P(z = 1)$ and $P(z = 1 \mid x = k) = P(z = 1) \approx \bar{z}$, where:
 
 $$
 \bar{z} := \frac{1}{n}\sum_{i = 1}^n z_i
@@ -54,52 +53,62 @@ We now have:
 
 $$
 \begin{aligned}
-P(d = 0 \mid x = k) &= P(d = 0 \mid x = k, z = 0) (1 - \bar{z}) + P(d = 0 \mid x = k, z = 1) \bar{z}
+P(d = 0 \mid x = k) &\approx P(d = 0 \mid x = k, z = 0) (1 - \bar{z}) + P(d = 0 \mid x = k, z = 1) \bar{z}
 \end{aligned}
 $$
 
-The probability of no event (survival) can be approximated in terms of the existing survival function at the unknown median follow-up time $\tau_k$.
+The probability of censoring can be approximated in terms of the existing survival function at $\tau_k$, the unknown median of the distribution of potential censoring time in subgroup level $k$.
+We assume censoring is independent of treatment, so $\tau_k$ is the same for both treatment arms.
 
 
 $$
 \begin{aligned}
-P(d = 0 \mid x, z) &\approx S(\tau_k \mid x, z) \\
-&= \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_x + \beta_x z))
+P(d = 0 \mid x, z) &\approx S(\tau_x \mid x, z) \\
+&= \exp(-\Lambda_0(\tau_x) \exp(\hat{\gamma}_x + \beta_x z))
 \end{aligned}
 $$
 
-In addition, we can approximate the marginal probability using the known event count $e_k$ and the number of patients $n_k$ in subgroup level $k$:
+In addition, we can approximate the marginal probability using the assumed event count $e_k$ and the number of patients $n_k$ in subgroup level $k$.
+To keep the result strictly between 0 and 1 even if $e_k = 0$ or $e_k = n_k$, we first clamp the event count:
 
 $$
-\hat{P}(d = 0 \mid x = k) = 1 - \frac{e_k}{n_k}
+\tilde{e}_k := \max(1/2, \min(e_k, n_k - 1/2))
+$$
+
+which leaves $e_k$ unchanged whenever $1 \le e_k \le n_k - 1$.
+Then:
+
+$$
+\hat{P}(d = 0 \mid x = k) = 1 - \frac{\tilde{e}_k}{n_k}
 $$
 
 Putting it all together, we find:
 
 $$
 \begin{aligned}
-1 - \frac{e_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z}
+1 - \frac{\tilde{e}_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z}
 \end{aligned}
 $$
 
-We don't know the baseline cumulative hazard or median follow-up time, so we need to eliminate the dependence on $\Lambda_0(\tau_k)$ in our approximation.
+We don't know the baseline cumulative hazard or median censoring time, so we need to eliminate the dependence on $\Lambda_0(\tau_k)$ in our approximation.
 We do this with the following two conditions:
 
 1. $\hat{\gamma}_1 = 0$ by definition.
-2. We assume all subgroup levels have the same censoring distribution, so all subgroup levels share the same median follow-up time so that $\tau_1 = \tau_2 = \dots = \tau_K$.
+2. We assume all subgroup levels have the same censoring distribution, so all subgroup levels share the same median censoring time so that $\tau_1 = \tau_2 = \dots = \tau_K$.
 
 With these conditions, the approximation for subgroup level $k = 1$ has $\Lambda_0(\tau_1)$ as its only unknown:
 
 $$
-1 - \frac{e_1}{n_1} \approx \exp(-\Lambda_0(\tau_1))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_1) \exp(\beta_1)) \bar{z}
+1 - \frac{\tilde{e}_1}{n_1} \approx \exp(-\Lambda_0(\tau_1))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_1) \exp(\beta_1)) \bar{z}
 $$
 
 A root finding algorithm can solve this for $\Lambda_0(\tau_1)$.
 Then, with $\Lambda_0(\tau_k) = \Lambda_0(\tau_1)$ plugged into the approximation for subgroup level $k > 1$, a root finding algorithm can solve for $\hat{\gamma}_k$.
+In both cases, a unique finite root exists because the left side is strictly between 0 and 1 and the right side decreases strictly from 1 to 0 in the unknown.
 
-## Conditional expected hazard ratio
+## Conditional expected relative hazard
 
-Before we derive the baseline cumulative hazard, we first need to estimate the conditional expectation of the overall hazard ratio given survival up to time $t$ and treatment arm $z$, marginalized over subgroup level $x$:
+Before we derive the baseline cumulative hazard, we first need to estimate the conditional expectation of the relative hazard $\exp(\hat{\gamma}_x + \beta_x z)$, the ratio of a patient's hazard rate to the baseline hazard rate, given survival up to time $t$ and treatment arm $z$, marginalized over subgroup level $x$:
 
 $$
 E \left (\exp(\hat{\gamma}_x + \beta_x z) \mid T \ge t, z \right) = \sum_{k = 1}^K \exp(\hat{\gamma}_k + \beta_k z) P(x = k \mid T \ge t, z)
@@ -115,18 +124,18 @@ And when we evaluate the survival function using the cumulative hazard, we have 
 That makes our expectation equal to:
 
 $$
-E \left (\exp(\hat{\gamma}_x + \beta_x z) \mid T \ge t, z \right) = \sum_{k = 1}^K \exp(\hat{\gamma}_k + \beta_k z) \frac{\pi_k \exp(-\Lambda_0(t) \exp(\hat{\gamma}_k + \beta_k z))}{\sum_{l = 1}^K \pi_l \exp(-\Lambda_0(t) \exp(\gamma_l + \beta_l z))}
+E \left (\exp(\hat{\gamma}_x + \beta_x z) \mid T \ge t, z \right) = \sum_{k = 1}^K \exp(\hat{\gamma}_k + \beta_k z) \frac{\pi_k \exp(-\Lambda_0(t) \exp(\hat{\gamma}_k + \beta_k z))}{\sum_{l = 1}^K \pi_l \exp(-\Lambda_0(t) \exp(\hat{\gamma}_l + \beta_l z))}
 $$
 
 Define $m_z(H)$ to be an estimate of the conditional expectation for a particular value $H$ of the cumulative baseline hazard:
 
 $$
-m_z(H) := \sum_{k = 1}^K \exp(\hat{\gamma}_k + \beta_k z) \frac{\pi_k \exp(-H \exp(\hat{\gamma}_k + \beta_k z))}{\sum_{l = 1}^K \pi_l \exp(-H \exp(\gamma_l + \beta_l z))}
+m_z(H) := \sum_{k = 1}^K \exp(\hat{\gamma}_k + \beta_k z) \frac{\pi_k \exp(-H \exp(\hat{\gamma}_k + \beta_k z))}{\sum_{l = 1}^K \pi_l \exp(-H \exp(\hat{\gamma}_l + \beta_l z))}
 $$
 
 ## Baseline cumulative hazard
 
-The Breslow estimator (@breslow1972, @lin2007) of the cumulative hazard is:
+The Breslow estimator [@breslow1972; @lin2007] of the baseline cumulative hazard is:
 
 $$
 \sum_{i = 1}^n \frac{I(t_i \le t) d_i}{\sum_{j = 1}^n I(t_j \ge t_i) \exp(\gamma_{x_j} + \beta_{x_j} z_j)}
@@ -164,4 +173,6 @@ $$
 H_i := H_{i - 1} + \frac{d_i}{r_{0i} m_0(H_{i - 1}) + r_{1i} m_1(H_{i - 1})}
 $$
 
-To initialize this recursion, we define $H_0 := 0$ so $m_z(H_0)$ is a prior expectation of $\exp(\gamma_x + \beta_x z)$ (a weighted average over the prior probabilities $\pi_k$).
+To initialize this recursion, we define $H_0 := 0$ so $m_z(H_0)$ is a prior expectation of $\exp(\hat{\gamma}_x + \beta_x z)$ (a weighted average over the prior probabilities $\pi_k$).
+
+## References
