@@ -134,6 +134,8 @@ In all cases, any downstream subgroup analyses should explicitly state the subgr
 
 We assume $\sum_{i = 1}^n d_i = \sum_{k = 1}^K e_k$: the sum of the subgroup event counts equals the total number of events in the patient-level data.
 Each $e_k$ must be nonnegative and must not exceed $n_k$.
+To avoid downstream problems, `retrogroup` applies a continuity correction up front: an event count of 0 becomes $1/2$, and an event count of $n_k$ becomes $n_k - 1/2$.
+Everywhere else, $e_k$ denotes the corrected event count, so $0 < e_k < n_k$.
 
 As with $n_k$, strictly speaking, $e_k$ is the number of events among patients assigned to level $k$ of the reconstructed subgroup variable.
 
