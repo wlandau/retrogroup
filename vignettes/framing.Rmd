@@ -15,7 +15,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup, include = FALSE}
+```{r setup}
 library(retrogroup)
 ```
 
@@ -49,7 +49,6 @@ We keep the death endpoint and compare levamisole plus fluorouracil (treatment) 
 Below, variables `treatment`, `time` (days), and `event` correspond to $z_i$, $t_i$, and $d_i$, respectively.
 
 ```{r}
-library(retrogroup)
 patient <- group_data_patient(
   group_example_patient(),
   arm = "arm",
@@ -133,15 +132,10 @@ In all cases, any downstream subgroup analyses should explicitly state the subgr
 
 ### Event counts
 
-We assume $\sum_{i = 1}^n d_i = \sum_{k = 1}^K e_k$: the sum of the subgroup event counts equals the total number of events in the patient-level data.
-Each $e_k$ must be nonnegative and must not exceed $n_k$.
-To avoid downstream problems, `retrogroup` applies a continuity correction up front: an event count of 0 becomes $1/2$, and an event count of $n_k$ becomes $n_k - 1/2$.
-Everywhere else, $e_k$ denotes the corrected event count, so $0 < e_k < n_k$.
+Each $e_k$ must be nonnegative.
 
-As with $n_k$, strictly speaking, $e_k$ is the number of events among patients assigned to level $k$ of the reconstructed subgroup variable.
-
-Published event counts are the natural starting point, but they may not add up to the total number of events in the patient-level data, and they may not suit values of $n_k$ that differ from the published patient counts.
-In that case, one of many possible approaches is to preserve the published event fraction of each level: multiply it by the chosen $n_k$, then rescale across levels and round in a way that satisfies both constraints above.
+Published event counts are the natural starting point, but they may not suit values of $n_k$ that differ from the published patient counts.
+In that case, one of many possible approaches is to preserve the published event fraction of each level by multiplying it by the chosen $n_k$.
 
 If the publication does not report event counts at all but does report confidence intervals for the hazard ratios, `group_data_events()` can approximate the event counts.
 See `vignette("events", package = "retrogroup")` for details.
