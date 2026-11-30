@@ -41,5 +41,9 @@
 ^vignettes/.*_files$
 ^vignettes/.*\.Rmd\.source$
 ^vignettes/render\.R$
-^SECURITY\.md$
 ^profiling$
+^src/.*\.o$
+^src/.*\.so$
+^src/.*\.dll$
+^src/.*\.gcda$
+^src/.*\.gcno$

@@ -89,7 +89,7 @@ Each replication of each method does the following:
 
 1. **Ground truth.** Draw a sampled dataset from the colon cancer patients and the colon cancer summary statistics with the method's sampler.
    Its subgroups are the ground truth of this replication.
-2. **Targets.** Compute the summary statistics of the ground truth dataset with `group_analysis_summary()`, which counts the patients and events and fits the Cox model `survival::coxph(Surv(time, event) ~ treatment)` to the patients in each subgroup level.
+2. **Targets.** Compute the summary statistics of the ground truth dataset with `group_analysis_summary()`, which counts the patients and events and fits a Cox proportional hazards model with treatment as the only covariate and Efron's method for ties to the patients in each subgroup level.
    Convert them to the standard format with `group_data_summary()`.
    The hazard ratio of each level is the target, and the numbers of patients and events of each level are the assumed counts.
 3. **Starting point.** Discard the ground truth subgroups, and draw a new sampled dataset from the colon cancer patients and the targets with the same sampler.

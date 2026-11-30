@@ -12,17 +12,21 @@
 #'
 #'   `group_analysis_summary()` also fits a Cox proportional hazards model
 #'   by partial likelihood to the patients in each level, with treatment as
-#'   the only covariate and the Efron method for ties, as in
-#'   [survival::coxph()]. The hazard ratio is the exponential of the
+#'   the only covariate and the Efron method for ties. The fit uses a
+#'   compiled Newton solver specialized to one binary covariate, and its
+#'   estimate agrees with `survival::coxph(ties = "efron")` up to rounding
+#'   error whenever the partial likelihood has a finite maximum. The hazard ratio is the exponential of the
 #'   estimated coefficient of treatment versus control, the estimate of
 #'   \eqn{\exp(\beta_k)} of `vignette("framing", package = "retrogroup")`.
 #'   The log hazard ratio is the observed statistic \eqn{\hat\beta_k(x)} of
 #'   the "Loss function" section of
 #'   `vignette("optimization", package = "retrogroup")`.
 #'
-#'   If the model cannot be fit for some subgroup level, for example
-#'   because one of its arms has no patients or no events, the
-#'   `hazard_ratio` of that level is `NA`.
+#'   If the partial likelihood of some subgroup level has no finite
+#'   maximum, for example because one of its arms has no patients or no
+#'   events, the `hazard_ratio` of that level is `NA`.
+#'   In those cases, [survival::coxph()] instead stops at a large finite
+#'   estimate with a warning.
 #'
 #'   The levels of a factor subgroup column are its factor levels, in
 #'   order, excluding levels with no patients. The levels of a character
@@ -110,11 +114,22 @@ group_analysis_summary <- function(
 #' @title Fit the Cox model of one subgroup level
 #' @noRd
 #' @description Fit a Cox proportional hazards model by partial likelihood
-#'   with treatment as the only covariate and the Efron method for ties,
-#'   as in [survival::coxph()].
+#'   with treatment as the only covariate and the Efron method for ties
+#'   (Efron 1977, \doi{10.1080/01621459.1977.10480613}).
+#' @details Sorts the patients by time and calls the compiled solver in
+#'   `src/cox.c`. The solver reduces the data to the number of patients at
+#'   risk and the number of deaths in each arm at each distinct event
+#'   time. It returns `NA` exactly when the partial likelihood has no
+#'   finite maximum, which it decides from those counts, and otherwise
+#'   finds the maximum with Newton's method safeguarded by bisection.
+#'   Where the maximum is finite, the estimate agrees with
+#'   `survival::coxph(ties = "efron")` up to rounding error.
 #' @return Numeric scalar, the estimated log hazard ratio
-#'   \eqn{\hat\beta_k(x)}, or `NA` if the model cannot be fit, for example
-#'   because the level is empty or one of its arms has no events.
+#'   \eqn{\hat\beta_k(x)}, or `NA` if the partial likelihood has no finite
+#'   maximum, for example because the level is empty or one of its arms
+#'   has no events. Also `NA` if the inputs are not numeric vectors of the
+#'   same length with finite values, treatment and event indicators in
+#'   \eqn{\{0, 1\}}.
 #' @param z Integer vector, treatment indicator of each patient in the
 #'   subgroup level.
 #' @param t Numeric vector, time of each patient in the subgroup level.
@@ -131,34 +146,26 @@ group_analysis_summary <- function(
 #'   analysis_fit(patient$treatment, patient$time, patient$event)
 #'   analysis_fit(z = c(0L, 1L), t = c(1, 2), d = c(0L, 0L))
 analysis_fit <- function(z, t, d) {
-  if (!any(d[z == 1L] == 1L) || !any(d[z == 0L] == 1L)) {
+  n <- length(t)
+  valid <- is.numeric(z) &&
+    is.numeric(t) &&
+    is.numeric(d) &&
+    length(z) == n &&
+    length(d) == n &&
+    all(is.finite(t)) &&
+    all(z %in% c(0, 1)) &&
+    all(d %in% c(0, 1))
+  if (!valid) {
     return(NA_real_)
   }
-  fit <- tryCatch(
-    suppressWarnings(
-      survival::coxph.fit(
-        x = matrix(as.numeric(z), ncol = 1L),
-        y = survival::Surv(t, d),
-        strata = NULL,
-        offset = NULL,
-        init = NULL,
-        control = survival::coxph.control(),
-        weights = NULL,
-        method = "efron",
-        rownames = NULL,
-        resid = FALSE
-      )
-    ),
-    error = \(error) NULL
+  order <- order(t)
+  .Call(
+    retrogroup_cox_fit,
+    as.double(z[order]),
+    as.double(t[order]),
+    as.integer(d[order]),
+    rep(TRUE, n)
   )
-  if (is.null(fit)) {
-    return(NA_real_)
-  }
-  out <- unname(fit$coefficients[1L])
-  if (!is.finite(out) || !is.finite(fit$var[1L, 1L])) {
-    return(NA_real_)
-  }
-  out
 }
 
 #' @title Validate the `variables` argument of `group_analysis_summary()`

@@ -15,4 +15,9 @@ inst/doc
 
 /.quarto/
 **/*.quarto_ipynb
-profiling/
+profiling/src/*.o
+src/*.so
+src/*.o
+src/*.dll
+src/*.gcda
+src/*.gcno

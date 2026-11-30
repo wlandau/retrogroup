@@ -49,17 +49,21 @@ subgroup assignments in \code{patient} instead of assumed.
 
 \code{group_analysis_summary()} also fits a Cox proportional hazards model
 by partial likelihood to the patients in each level, with treatment as
-the only covariate and the Efron method for ties, as in
-\code{\link[survival:coxph]{survival::coxph()}}. The hazard ratio is the exponential of the
+the only covariate and the Efron method for ties. The fit uses a
+compiled Newton solver specialized to one binary covariate, and its
+estimate agrees with \code{survival::coxph(ties = "efron")} up to rounding
+error whenever the partial likelihood has a finite maximum. The hazard ratio is the exponential of the
 estimated coefficient of treatment versus control, the estimate of
 \eqn{\exp(\beta_k)} of \code{vignette("framing", package = "retrogroup")}.
 The log hazard ratio is the observed statistic \eqn{\hat\beta_k(x)} of
 the "Loss function" section of
 \code{vignette("optimization", package = "retrogroup")}.
 
-If the model cannot be fit for some subgroup level, for example
-because one of its arms has no patients or no events, the
-\code{hazard_ratio} of that level is \code{NA}.
+If the partial likelihood of some subgroup level has no finite
+maximum, for example because one of its arms has no patients or no
+events, the \code{hazard_ratio} of that level is \code{NA}.
+In those cases, \code{\link[survival:coxph]{survival::coxph()}} instead stops at a large finite
+estimate with a warning.
 
 The levels of a factor subgroup column are its factor levels, in
 order, excluding levels with no patients. The levels of a character

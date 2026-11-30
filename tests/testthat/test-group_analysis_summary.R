@@ -139,9 +139,17 @@ test_that("analysis_fit() is NA when the model cannot be fit", {
   )
 })
 
-test_that("analysis_fit() is NA when survival::coxph.fit() errors", {
+test_that("analysis_fit() is NA for invalid input", {
   expect_identical(
     retrogroup:::analysis_fit(c(0L, 1L), c("a", "b"), c(1L, 1L)),
+    NA_real_
+  )
+  expect_identical(
+    retrogroup:::analysis_fit(c(0L, 1L), c(1, 2), c(1L, 2L)),
+    NA_real_
+  )
+  expect_identical(
+    retrogroup:::analysis_fit(c(0L, 1L), c(1, 2, 3), c(1L, 1L)),
     NA_real_
   )
 })

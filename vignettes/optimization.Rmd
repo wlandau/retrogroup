@@ -36,7 +36,9 @@ The sections below define the loss function, the two moves, the two methods, and
 The loss function measures the distance between the assumed subgroup hazard ratios and the hazard ratios observed under the current subgroup levels $x_1, \ldots, x_n$.
 
 For the hazard ratio of subgroup level $k$, we fit a Cox proportional hazards model to the patients currently assigned to that level, $\{i : x_i = k\}$, with treatment $z_i$ as the only covariate.
-The model is fit by partial likelihood, which leaves the baseline hazard unspecified [@cox1972; @cox1975], as in `survival::coxph()`.
+The model is fit by partial likelihood, which leaves the baseline hazard unspecified [@cox1972; @cox1975].
+Tied event times use the approximation of @efron1977, which @therneau2022validate explains and works through on a small example.
+If the partial likelihood has no finite maximum, for example because one arm of level $k$ has no events, then $\hat{\beta}_k$ is undefined and the loss is infinite.
 Let $\hat{\beta}_k$ be the estimated log hazard ratio of treatment versus control, and let $\beta_k$ be the assumed log hazard ratio for subgroup level $k$ from `vignette("framing", package = "retrogroup")`.
 
 The loss is the Euclidean distance between the observed and assumed hazard ratios:

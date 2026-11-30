@@ -21,7 +21,9 @@ optimize_loss_term <- function(fit, hazard_ratio) {
 #' @noRd
 #' @return Numeric scalar, the loss term of subgroup level `k` if its
 #'   patients are those in `members`, from `optimize_loss_term()`.
-#'   Needs one model fit.
+#'   Needs one model fit. The fit calls the compiled Efron solver of
+#'   `analysis_fit()` directly on the presorted data of `problem`, so it
+#'   skips the validation and sorting of `analysis_fit()`.
 #' @param members Logical vector with one element per patient, `TRUE` for
 #'   the patients in subgroup level `k`.
 #' @param k Integer scalar, index of the subgroup level.
@@ -46,18 +48,24 @@ optimize_loss_term <- function(fit, hazard_ratio) {
 #'   x <- sample.int(2L, nrow(patient), replace = TRUE)
 #'   optimize_level_term(x == 1L, 1L, problem)
 optimize_level_term <- function(members, k, problem) {
-  fit <- analysis_fit(
-    problem$z[members],
-    problem$t[members],
-    problem$d[members]
+  fit <- .Call(
+    retrogroup_cox_fit,
+    problem$z,
+    problem$t,
+    problem$d,
+    members[problem$order]
   )
   optimize_loss_term(fit = fit, hazard_ratio = problem$hazard_ratio[k])
 }
 
 #' @title Fixed inputs of the search for one subgroup variable
 #' @noRd
-#' @return A list with the arguments as elements. The list refers to the
-#'   argument vectors without copying them.
+#' @return A list with elements `order`, `z`, `t`, `d`, and
+#'   `hazard_ratio`. `order` is `order(t)`, and `z`, `t`, and `d` are
+#'   sorted by it and stored as double, double, and integer for the
+#'   compiled Cox fit. Sorting once here lets every fit of the search run
+#'   on the sorted data: `optimize_level_term()` only reorders the
+#'   membership mask.
 #' @param z Integer vector, treatment indicator of each patient.
 #' @param t Numeric vector, time of each patient.
 #' @param d Integer vector, event indicator of each patient.
@@ -70,7 +78,14 @@ optimize_level_term <- function(members, k, problem) {
 #'     hazard_ratio = c(0.8, 1.2)
 #'   )
 optimize_problem <- function(z, t, d, hazard_ratio) {
-  list(z = z, t = t, d = d, hazard_ratio = hazard_ratio)
+  order <- order(t)
+  list(
+    order = order,
+    z = as.double(z[order]),
+    t = as.double(t[order]),
+    d = as.integer(d[order]),
+    hazard_ratio = hazard_ratio
+  )
 }
 
 #' @title Loss terms of all levels of one subgroup variable

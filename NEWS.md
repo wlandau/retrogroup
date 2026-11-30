@@ -15,6 +15,9 @@
   The `events` column is now numeric (double) instead of integer.
   The prognostic effect estimation clamps each event count to between 1/2 and `n_k - 1/2`.
 * `group_data_events()` returns the approximate event counts as is, without rounding or reconciling them.
+* The Cox fit behind `group_analysis_summary()` and the optimization loss is now a C99 implementation of the Efron partial likelihood (Efron 1977) for one binary covariate, instead of `survival::coxph.fit()`.
+  It agrees with `survival::coxph(ties = "efron")` up to rounding error and makes both optimizers several times faster.
+  The hazard ratio is `NA` whenever the partial likelihood has no finite maximum, where `survival::coxph()` would instead stop at a large finite estimate with a warning.
 * The default `iterations` of `group_optimize_constrained()` and `group_optimize_unconstrained()` is now 10000 instead of 1000.
   Iterations are cheap, and 1000 was often too few for the colon cancer example to converge.
 * `group_sample_constrained()` and `group_optimize_constrained()` preserve the number of patients in each subgroup level.

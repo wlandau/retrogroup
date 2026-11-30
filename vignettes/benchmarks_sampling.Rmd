@@ -49,7 +49,7 @@ This vignette checks that claim for `group_sample_unconstrained()` and `group_sa
 ## Method
 
 Each benchmark starts from a patient-level dataset whose true subgroups are known.
-For each subgroup level, `group_analysis_summary()` fits the Cox model `survival::coxph(Surv(time, event) ~ treatment)` to the patients in that level, and the estimated hazard ratio is the target for that level.
+For each subgroup level, `group_analysis_summary()` fits a Cox proportional hazards model with treatment as the only covariate and Efron's method for ties to the patients in that level, and the estimated hazard ratio is the target for that level.
 We then hide the true subgroups and give the sampler only the summary statistics.
 The sampler imputes the subgroups, and `group_analysis_summary()` fits the same Cox model to the patients in each imputed level.
 Over many sampled datasets, the mean hazard ratio in each imputed level should match its target.

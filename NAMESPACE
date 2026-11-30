@@ -15,10 +15,6 @@ importFrom(rlang,
   abort,
   warn
 )
-importFrom(survival,
-  Surv,
-  coxph,
-  coxph.control,
-  coxph.fit
-)
+importFrom(survival,coxph)
 importFrom(tibble,tibble)
+useDynLib(retrogroup, .registration = TRUE)
