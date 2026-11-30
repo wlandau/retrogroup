@@ -63,99 +63,6 @@ test_that("events_approximate() is close to the true counts of the example", {
   expect_true(all(abs(estimate - data$data$events) / data$data$events < 0.1))
 })
 
-test_that("events_adjust() keeps counts that already add up", {
-  expect_identical(
-    retrogroup:::events_adjust(c(10.2, 4.6, 2.9), n = c(20L, 9L, 9L), 18L),
-    c(10L, 5L, 3L)
-  )
-})
-
-test_that("events_adjust() subtracts one per level in order", {
-  expect_identical(
-    retrogroup:::events_adjust(c(10, 5, 3), n = c(20L, 9L, 9L), 16L),
-    c(9L, 4L, 3L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(10, 5, 3), n = c(20L, 9L, 9L), 14L),
-    c(8L, 4L, 2L)
-  )
-})
-
-test_that("events_adjust() adds one per level in order", {
-  expect_identical(
-    retrogroup:::events_adjust(c(10, 5, 3), n = c(20L, 9L, 9L), 20L),
-    c(11L, 6L, 3L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(10, 5, 3), n = c(20L, 9L, 9L), 22L),
-    c(12L, 6L, 4L)
-  )
-})
-
-test_that("events_adjust() makes several passes and skips full levels", {
-  expect_identical(
-    retrogroup:::events_adjust(c(1, 1, 1), n = c(10L, 2L, 10L), 12L),
-    c(5L, 2L, 5L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(9, 2, 9), n = c(10L, 2L, 10L), 4L),
-    c(1L, 1L, 2L)
-  )
-})
-
-test_that("events_adjust() clamps counts above the number of patients", {
-  expect_identical(
-    retrogroup:::events_adjust(c(50, 3), n = c(10L, 10L), 13L),
-    c(10L, 3L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(50, 50), n = c(10L, 10L), 20L),
-    c(10L, 10L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(50, 3), n = c(10L, 10L), 15L),
-    c(10L, 5L)
-  )
-})
-
-test_that("events_adjust() raises counts below 1 to 1", {
-  expect_identical(
-    retrogroup:::events_adjust(c(0.2, 1e-8, 5), n = c(10L, 10L, 10L), 7L),
-    c(1L, 1L, 5L)
-  )
-  expect_identical(
-    retrogroup:::events_adjust(c(0.2, 1e-8, 5), n = c(10L, 10L, 10L), 3L),
-    c(1L, 1L, 1L)
-  )
-})
-
-test_that("events_adjust() always satisfies the constraints", {
-  set.seed(0)
-  for (rep in seq_len(200L)) {
-    K <- sample(2:5, 1L)
-    n <- sample(1:30, K, replace = TRUE)
-    total <- sample(seq(K, sum(n)), 1L)
-    estimate <- exp(rnorm(K, mean = log(total / K), sd = 1.5))
-    events <- retrogroup:::events_adjust(estimate, n, total)
-    expect_type(events, "integer")
-    expect_equal(sum(events), total)
-    expect_true(all(events >= 1L & events <= n))
-  }
-})
-
-test_that("events_adjust() rejects impossible totals", {
-  expect_error(
-    retrogroup:::events_adjust(c(1, 1, 1), n = c(5L, 5L, 5L), 2L, "age"),
-    "\"age\" has 3 levels and 15 patients, but there are 2 events",
-    class = "retrogroup_error"
-  )
-  expect_error(
-    retrogroup:::events_adjust(c(1, 1), n = c(2L, 2L), 5L),
-    "at least the number of levels",
-    class = "retrogroup_error"
-  )
-})
-
 test_that("group_data_events() returns the structure of group_data_summary()", {
   data <- events_example()
   out <- group_data_events(data$patient, data$summary, data$data$upper)
@@ -164,7 +71,7 @@ test_that("group_data_events() returns the structure of group_data_summary()", {
     colnames(out),
     c("variable", "level", "patients", "events", "hazard_ratio")
   )
-  expect_type(out$events, "integer")
+  expect_type(out$events, "double")
   expect_identical(out[, -4L], data$summary[, -4L])
   expect_identical(
     group_data_summary(
@@ -187,15 +94,19 @@ test_that("group_data_events() returns the structure of group_data_summary()", {
   )
 })
 
-test_that("group_data_events() reconciles each subgroup variable", {
+test_that("group_data_events() returns the approximations as is", {
   data <- events_example()
   out <- group_data_events(data$patient, data$summary, data$data$lower)
-  for (variable in unique(out$variable)) {
-    rows <- out$variable == variable
-    expect_equal(sum(out$events[rows]), sum(data$patient$event))
-  }
-  expect_true(all(out$events >= 1L & out$events <= out$patients))
-  expect_true(all(abs(out$events - data$data$events) <= 10L))
+  expect_identical(
+    out$events,
+    retrogroup:::events_approximate(
+      hazard_ratio = data$summary$hazard_ratio,
+      bound = data$data$lower,
+      proportion = mean(data$patient$treatment),
+      confidence = 0.95
+    )
+  )
+  expect_true(all(abs(out$events - data$data$events) / data$data$events < 0.1))
 })
 
 test_that("group_data_events() is deterministic and uses either bound", {
@@ -207,9 +118,9 @@ test_that("group_data_events() is deterministic and uses either bound", {
   )
   even <- seq_len(nrow(data$data)) %% 2L == 0L
   mixed <- ifelse(even, data$data$lower, data$data$upper)
-  expect_type(
-    group_data_events(data$patient, data$summary, mixed)$events,
-    "integer"
+  expect_equal(
+    group_data_events(data$patient, data$summary, mixed),
+    upper
   )
 })
 

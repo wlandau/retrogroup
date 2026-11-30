@@ -1,30 +1,20 @@
 #' @title Loss term of one subgroup level
 #' @noRd
 #' @return Numeric scalar, the contribution of the level to the squared
-#'   loss \eqn{\Delta(x)^2}:
-#'   \eqn{(\exp(\hat{\beta}_k(x)) - \exp(\beta_k))^2 + (\hat{f}_k(x) - f_k)^2},
-#'   where \eqn{\hat{f}_k(x)} is the observed number of events divided by
-#'   the assumed number of patients \eqn{n_k}, and \eqn{f_k = e_k / n_k}.
+#'   loss \eqn{\Delta^2}: \eqn{(\exp(\hat{\beta}_k) - \exp(\beta_k))^2}.
 #'   `Inf` if the model could not be fit.
 #' @param fit Numeric scalar from `analysis_fit()`, the observed log hazard
-#'   ratio \eqn{\hat{\beta}_k(x)} of the level, or `NA`.
-#' @param observed Integer scalar, observed number of events in the level.
+#'   ratio \eqn{\hat{\beta}_k} of the level, or `NA`.
 #' @param hazard_ratio Numeric scalar, assumed hazard ratio
 #'   \eqn{\exp(\beta_k)} of the level.
-#' @param patients Integer scalar, assumed number of patients \eqn{n_k}
-#'   of the level.
-#' @param events Integer scalar, assumed number of events \eqn{e_k} of
-#'   the level.
 #' @examples
-#'   optimize_loss_term(-0.3, 40L, hazard_ratio = 0.8, patients = 100L, events = 45L)
-#'   optimize_loss_term(NA_real_, 40L, hazard_ratio = 0.8, patients = 100L, events = 45L)
-optimize_loss_term <- function(fit, observed, hazard_ratio, patients, events) {
+#'   optimize_loss_term(-0.3, hazard_ratio = 0.8)
+#'   optimize_loss_term(NA_real_, hazard_ratio = 0.8)
+optimize_loss_term <- function(fit, hazard_ratio) {
   if (is.na(fit)) {
     return(Inf)
   }
-  # Both event fractions divide by the assumed number of patients n_k,
-  # which only puts the event counts on the scale of the hazard ratios.
-  (exp(fit) - hazard_ratio)^2 + ((observed - events) / patients)^2
+  (exp(fit) - hazard_ratio)^2
 }
 
 #' @title Loss term of one subgroup level with the given patients
@@ -51,22 +41,17 @@ optimize_loss_term <- function(fit, observed, hazard_ratio, patients, events) {
 #'     z = patient$treatment,
 #'     t = patient$time,
 #'     d = patient$event,
-#'     hazard_ratio = sex$hazard_ratio,
-#'     patients = sex$patients,
-#'     events = sex$events
+#'     hazard_ratio = sex$hazard_ratio
 #'   )
 #'   x <- sample.int(2L, nrow(patient), replace = TRUE)
 #'   optimize_level_term(x == 1L, 1L, problem)
 optimize_level_term <- function(members, k, problem) {
-  d <- problem$d[members]
-  fit <- analysis_fit(problem$z[members], problem$t[members], d)
-  optimize_loss_term(
-    fit = fit,
-    observed = sum(d),
-    hazard_ratio = problem$hazard_ratio[k],
-    patients = problem$patients[k],
-    events = problem$events[k]
+  fit <- analysis_fit(
+    problem$z[members],
+    problem$t[members],
+    problem$d[members]
   )
+  optimize_loss_term(fit = fit, hazard_ratio = problem$hazard_ratio[k])
 }
 
 #' @title Fixed inputs of the search for one subgroup variable
@@ -77,32 +62,21 @@ optimize_level_term <- function(members, k, problem) {
 #' @param t Numeric vector, time of each patient.
 #' @param d Integer vector, event indicator of each patient.
 #' @param hazard_ratio Numeric vector, assumed hazard ratio of each level.
-#' @param patients Integer vector, assumed number of patients of each level.
-#' @param events Integer vector, assumed number of events of each level.
 #' @examples
 #'   optimize_problem(
 #'     z = c(0L, 1L, 0L, 1L),
 #'     t = c(1, 2, 3, 4),
 #'     d = c(1L, 1L, 0L, 1L),
-#'     hazard_ratio = c(0.8, 1.2),
-#'     patients = c(2L, 2L),
-#'     events = c(1L, 2L)
+#'     hazard_ratio = c(0.8, 1.2)
 #'   )
-optimize_problem <- function(z, t, d, hazard_ratio, patients, events) {
-  list(
-    z = z,
-    t = t,
-    d = d,
-    hazard_ratio = hazard_ratio,
-    patients = patients,
-    events = events
-  )
+optimize_problem <- function(z, t, d, hazard_ratio) {
+  list(z = z, t = t, d = d, hazard_ratio = hazard_ratio)
 }
 
 #' @title Loss terms of all levels of one subgroup variable
 #' @noRd
 #' @return Numeric vector with one loss term per level. The loss
-#'   \eqn{\Delta(x)} is the square root of the sum.
+#'   \eqn{\Delta} is the square root of the sum.
 #' @param x Integer vector with one element per patient: the index of
 #'   the current subgroup level \eqn{x_i} of each patient.
 #' @inheritParams optimize_level_term
@@ -120,9 +94,7 @@ optimize_problem <- function(z, t, d, hazard_ratio, patients, events) {
 #'     z = patient$treatment,
 #'     t = patient$time,
 #'     d = patient$event,
-#'     hazard_ratio = sex$hazard_ratio,
-#'     patients = sex$patients,
-#'     events = sex$events
+#'     hazard_ratio = sex$hazard_ratio
 #'   )
 #'   x <- sample.int(2L, nrow(patient), replace = TRUE)
 #'   optimize_loss_terms(x, problem)
@@ -171,9 +143,7 @@ optimize_loss_terms <- function(x, problem) {
 #'     z = patient$treatment,
 #'     t = patient$time,
 #'     d = patient$event,
-#'     hazard_ratio = sex$hazard_ratio,
-#'     patients = sex$patients,
-#'     events = sex$events
+#'     hazard_ratio = sex$hazard_ratio
 #'   )
 #'   x <- sample.int(2L, nrow(patient), replace = TRUE)
 #'   terms <- optimize_loss_terms(x, problem)
@@ -273,9 +243,7 @@ optimize_swap_possible <- function(x) {
 #'     z = patient$treatment,
 #'     t = patient$time,
 #'     d = patient$event,
-#'     hazard_ratio = sex$hazard_ratio,
-#'     patients = sex$patients,
-#'     events = sex$events
+#'     hazard_ratio = sex$hazard_ratio
 #'   )
 #'   x <- sample.int(2L, nrow(patient), replace = TRUE)
 #'   terms <- optimize_loss_terms(x, problem)
@@ -335,8 +303,8 @@ optimize_swap <- function(x, terms, loss, problem) {
 #' @param summary Summary subgroup statistics, the output of
 #'   [group_data_summary()].
 #' @param iterations Maximum number of iterations per subgroup variable.
-#' @param tolerance Loss tolerance on the scale of the hazard ratios and
-#'   event fractions.
+#' @param tolerance Loss tolerance on the linear scale of the hazard
+#'   ratios.
 #' @examples
 #'   patient <- group_data_patient(
 #'     group_example_patient(),
@@ -419,8 +387,8 @@ assert_optimize_arguments <- function(
 #' @param loss Named numeric vector with the final loss of each subgroup
 #'   variable.
 #' @param iterations Maximum number of iterations per subgroup variable.
-#' @param tolerance Loss tolerance on the scale of the hazard ratios and
-#'   event fractions.
+#' @param tolerance Loss tolerance on the linear scale of the hazard
+#'   ratios.
 #' @examples
 #'   warn_optimize_tolerance(
 #'     loss = c(age = 1e-8, sex = 0.02),
@@ -453,8 +421,7 @@ warn_optimize_tolerance <- function(loss, iterations, tolerance) {
           "."
         ),
         i = paste(
-          "tolerance applies to the hazard ratios on the linear scale",
-          "and to the event fractions.",
+          "tolerance applies to the hazard ratios on the linear scale.",
           "Increase iterations, rerun from freshly sampled subgroup levels,",
           "or increase tolerance."
         )

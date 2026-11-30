@@ -32,7 +32,7 @@ test_that("group_data_summary() reproduces the example data", {
   )
   expect_s3_class(x, "tbl_df")
   columns <- c("variable", "level", "patients", "events", "hazard_ratio")
-  expect_identical(x, data[, columns])
+  expect_equal(x, data[, columns])
 })
 
 test_that("group_data_summary() has the expected structure", {
@@ -44,7 +44,7 @@ test_that("group_data_summary() has the expected structure", {
   expect_type(x$variable, "character")
   expect_type(x$level, "character")
   expect_type(x$patients, "integer")
-  expect_type(x$events, "integer")
+  expect_type(x$events, "double")
   expect_type(x$hazard_ratio, "double")
   expect_false(anyNA(x))
   expect_equal(x$level, summary_data()$level)
@@ -62,7 +62,7 @@ test_that("group_data_summary() accepts flexible input types", {
   expect_equal(x$patients, c(3L, 7L, 4L, 6L))
   expect_type(x$level, "character")
   expect_equal(x$level, c("young", "old", "female", "male"))
-  expect_type(x$events, "integer")
+  expect_type(x$events, "double")
   expect_type(x$hazard_ratio, "double")
 })
 
@@ -126,7 +126,7 @@ test_that("group_data_summary() skips the events with events = NULL", {
     colnames(x),
     c("variable", "level", "patients", "events", "hazard_ratio")
   )
-  expect_identical(x$events, rep(NA_integer_, 4L))
+  expect_identical(x$events, rep(NA_real_, 4L))
   expect_identical(x[, -4L], summary_call()[, -4L])
   data <- summary_data()
   data$events <- NULL
@@ -229,44 +229,14 @@ test_that("group_data_summary() validates events", {
   expect_error(summary_call(data), "finite", class = "retrogroup_error")
   data$events[1] <- Inf
   expect_error(summary_call(data), "finite", class = "retrogroup_error")
-  data$events <- c(2.5, 3.5, 3, 3)
-  expect_error(
-    summary_call(data),
-    "whole numbers",
-    class = "retrogroup_error"
-  )
+  data$events[1] <- -0.5
+  expect_error(summary_call(data), "nonnegative", class = "retrogroup_error")
 })
 
-test_that("group_data_summary() requires 1 <= events <= patients", {
+test_that("group_data_summary() allows any nonnegative event counts", {
   data <- summary_data()
-  data$events <- c(0L, 6L, 3L, 3L)
-  error <- tryCatch(summary_call(data), error = identity)
-  expect_s3_class(error, "retrogroup_error")
-  message <- conditionMessage(error)
-  expect_match(message, "at least 1 and at most the number of patients")
-  expect_match(message, "age = \"young\" (0 events, 3 patients)", fixed = TRUE)
-  expect_match(message, "no events cannot support a hazard ratio")
-  data <- summary_data()
-  data$events <- c(4L, 2L, 5L, 1L)
-  error <- tryCatch(summary_call(data), error = identity)
-  expect_s3_class(error, "retrogroup_error")
-  message <- conditionMessage(error)
-  expect_match(message, "age = \"young\" (4 events, 3 patients)", fixed = TRUE)
-  expect_match(message, "sex = \"female\" (5 events, 4 patients)", fixed = TRUE)
-  data <- summary_data()
-  data$events <- c(3L, 7L, 4L, 6L)
+  data$events <- c(0, 12.5, 0.3, 4)
   expect_identical(summary_call(data)$events, data$events)
-})
-
-test_that("group_data_summary() requires equal event totals", {
-  data <- summary_data()
-  data$events[4] <- 4L
-  error <- tryCatch(summary_call(data), error = identity)
-  expect_s3_class(error, "retrogroup_error")
-  message <- conditionMessage(error)
-  expect_match(message, "total number of events must be the same")
-  expect_match(message, "age = 6, sex = 7")
-  expect_match(message, "event counts define the reconstructed subgroups")
 })
 
 test_that("group_data_summary() validates hazard_ratio", {

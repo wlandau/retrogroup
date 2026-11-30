@@ -23,13 +23,13 @@
 #'   [group_sample_unconstrained()] for independent draws without the
 #'   count constraint.
 #'
-#'   Sampling does not target the assumed event counts in
-#'   `summary$events`. The model behind [group_analysis_probability()] has
-#'   no prognostic effect, so the sampled subgroups carry no prognostic
-#'   information and should not be used for covariate adjustment.
-#'   The loss functions of [group_optimize_constrained()]
-#'   and [group_optimize_unconstrained()] steer the event counts toward
-#'   `summary$events`, but only as a soft constraint.
+#'   The sampled number of events in each subgroup level is not guaranteed
+#'   to equal `summary$events`. The event counts enter only through the
+#'   estimated prognostic effects of [group_analysis_probability()], and
+#'   the loss functions of [group_optimize_constrained()] and
+#'   [group_optimize_unconstrained()] target hazard ratios only.
+#'   `vignette("prognostic", package = "retrogroup")` examines the
+#'   prognostic information of reconstructed subgroups.
 #'   The statistician who uses the sampled data in an analysis is
 #'   responsible for the consequences.
 #'

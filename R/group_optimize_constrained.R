@@ -8,9 +8,9 @@
 #' @details `group_optimize_constrained()` implements the
 #'   "Optimization for constrained sampling" section of
 #'   `vignette("optimization", package = "retrogroup")`, separately for each
-#'   subgroup variable. The loss \eqn{\Delta(x)} is the same as in
+#'   subgroup variable. The loss \eqn{\Delta} is the same as in
 #'   [group_optimize_unconstrained()]: the Euclidean distance between the
-#'   observed and assumed hazard ratios and event fractions. The observed hazard ratios come
+#'   observed and assumed hazard ratios. The observed hazard ratios come
 #'   from a Cox proportional hazards model of each
 #'   subgroup level with treatment as the only covariate, as in
 #'   [survival::coxph()]. If the model cannot be fit for some subgroup
@@ -39,14 +39,12 @@
 #'   [group_sample_unconstrained()] to optimize without the count
 #'   constraint.
 #'
-#'   The event fraction terms of the loss are only a soft constraint, so
-#'   the number of events in each subgroup level is not guaranteed to
-#'   equal `summary$events`. In addition, the timing of events within each
-#'   subgroup level is not reproduced from the original data. We make no
-#'   claims about the prognostic information of optimized subgroups, but
-#'   `vignette("prognostic", package = "retrogroup")` examines it
-#'   empirically. The statistician who uses the optimized data in an analysis, for example
-#'   for covariate adjustment, is responsible for the consequences.
+#'   The loss targets hazard ratios only, so the number of events in each
+#'   subgroup level is not guaranteed to equal `summary$events`.
+#'   `vignette("prognostic", package = "retrogroup")` examines the
+#'   prognostic information of reconstructed subgroups. The statistician
+#'   who uses the optimized data in an analysis, for example for covariate
+#'   adjustment, is responsible for the consequences.
 #'
 #'   In addition to the requirements of [group_analysis_probability()],
 #'   `patient` must have one column per subgroup variable in `summary`,
@@ -118,8 +116,6 @@ group_optimize_constrained <- function(
       t = patient$time,
       d = patient$event,
       hazard_ratio = summary$hazard_ratio[rows],
-      patients = summary$patients[rows],
-      events = summary$events[rows],
       iterations = iterations,
       tolerance = tolerance
     )
@@ -136,7 +132,7 @@ group_optimize_constrained <- function(
 #'   * `x`: integer vector with one element per patient, the index of the
 #'     optimized subgroup level of each patient. Each level has the same
 #'     number of patients as in the starting `x`.
-#'   * `loss`: numeric scalar, the final loss \eqn{\Delta(x)}.
+#'   * `loss`: numeric scalar, the final loss \eqn{\Delta}.
 #' @inheritParams optimize_unconstrained_variable
 #' @examples
 #'   patient <- group_data_patient(
@@ -155,8 +151,6 @@ group_optimize_constrained <- function(
 #'     t = patient$time,
 #'     d = patient$event,
 #'     hazard_ratio = sex$hazard_ratio,
-#'     patients = sex$patients,
-#'     events = sex$events,
 #'     iterations = 20,
 #'     tolerance = 1e-3
 #'   )
@@ -168,13 +162,11 @@ optimize_constrained_variable <- function(
   t,
   d,
   hazard_ratio,
-  patients,
-  events,
   iterations,
   tolerance
 ) {
-  problem <- optimize_problem(z, t, d, hazard_ratio, patients, events)
-  # Loss terms of x, one per subgroup level, and the loss Delta(x).
+  problem <- optimize_problem(z, t, d, hazard_ratio)
+  # Loss terms of x, one per subgroup level, and the loss Delta.
   terms <- optimize_loss_terms(x, problem)
   loss <- sqrt(sum(terms))
   # Swaps preserve the subgroup counts, so if no swap is possible now,

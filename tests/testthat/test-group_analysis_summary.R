@@ -26,7 +26,7 @@ test_that("group_analysis_summary() has the expected format", {
   expect_type(x$patients, "integer")
   expect_type(x$events, "integer")
   expect_type(x$hazard_ratio, "double")
-  expect_identical(
+  expect_equal(
     group_data_summary(
       x,
       variable = "variable",

@@ -23,17 +23,14 @@ iterations for each subgroup variable. Each iteration draws one pair
 of patients and fits two Cox models.}
 
 \item{tolerance}{Non-negative number on the linear (natural) scale of
-the hazard ratio, not the log scale, and on the scale of the event
-fractions. The search for each subgroup variable stops when the loss
-\eqn{\Delta(x)} falls below \code{tolerance}. Because \eqn{\Delta(x)} is
-the Euclidean distance between the observed and assumed hazard ratios
-and event fractions themselves, a loss below \code{tolerance} guarantees
-that the observed hazard ratio and event fraction of every subgroup
-level are within \code{tolerance} of their assumed values.
+the hazard ratio, not the log scale. The search for each subgroup
+variable stops when the loss \eqn{\Delta} falls below \code{tolerance}.
+Because \eqn{\Delta} is the Euclidean distance between the observed
+and assumed hazard ratios themselves, a loss below \code{tolerance}
+guarantees that the observed hazard ratio of every subgroup level is
+within \code{tolerance} of its assumed value.
 The default of \code{1e-3} is much finer than the two decimal places
-hazard ratios are usually published with. However, the event fraction
-of level \eqn{k} moves in steps of \eqn{1 / n_k}, and the hazard ratio
-and event fraction terms may pull in different directions, so a small
+hazard ratios are usually published with. However, a small
 \code{tolerance} may be unreachable, in which case the search runs for all
 \code{iterations}. Larger values such as \code{1e-2} give faster but coarser
 fits.}
@@ -55,9 +52,9 @@ patients in each subgroup level.
 \code{group_optimize_constrained()} implements the
 "Optimization for constrained sampling" section of
 \code{vignette("optimization", package = "retrogroup")}, separately for each
-subgroup variable. The loss \eqn{\Delta(x)} is the same as in
+subgroup variable. The loss \eqn{\Delta} is the same as in
 \code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}}: the Euclidean distance between the
-observed and assumed hazard ratios and event fractions. The observed hazard ratios come
+observed and assumed hazard ratios. The observed hazard ratios come
 from a Cox proportional hazards model of each
 subgroup level with treatment as the only covariate, as in
 \code{\link[survival:coxph]{survival::coxph()}}. If the model cannot be fit for some subgroup
@@ -86,14 +83,12 @@ Use \code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} 
 \code{\link[=group_sample_unconstrained]{group_sample_unconstrained()}} to optimize without the count
 constraint.
 
-The event fraction terms of the loss are only a soft constraint, so
-the number of events in each subgroup level is not guaranteed to
-equal \code{summary$events}. In addition, the timing of events within each
-subgroup level is not reproduced from the original data. We make no
-claims about the prognostic information of optimized subgroups, but
-\code{vignette("prognostic", package = "retrogroup")} examines it
-empirically. The statistician who uses the optimized data in an analysis, for example
-for covariate adjustment, is responsible for the consequences.
+The loss targets hazard ratios only, so the number of events in each
+subgroup level is not guaranteed to equal \code{summary$events}.
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups. The statistician
+who uses the optimized data in an analysis, for example for covariate
+adjustment, is responsible for the consequences.
 
 In addition to the requirements of \code{\link[=group_analysis_probability]{group_analysis_probability()}},
 \code{patient} must have one column per subgroup variable in \code{summary},

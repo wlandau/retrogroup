@@ -46,13 +46,13 @@ distributions conditional on those counts. Use
 \code{\link[=group_sample_unconstrained]{group_sample_unconstrained()}} for independent draws without the
 count constraint.
 
-Sampling does not target the assumed event counts in
-\code{summary$events}. The model behind \code{\link[=group_analysis_probability]{group_analysis_probability()}} has
-no prognostic effect, so the sampled subgroups carry no prognostic
-information and should not be used for covariate adjustment.
-The loss functions of \code{\link[=group_optimize_constrained]{group_optimize_constrained()}}
-and \code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} steer the event counts toward
-\code{summary$events}, but only as a soft constraint.
+The sampled number of events in each subgroup level is not guaranteed
+to equal \code{summary$events}. The event counts enter only through the
+estimated prognostic effects of \code{\link[=group_analysis_probability]{group_analysis_probability()}}, and
+the loss functions of \code{\link[=group_optimize_constrained]{group_optimize_constrained()}} and
+\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} target hazard ratios only.
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups.
 The statistician who uses the sampled data in an analysis is
 responsible for the consequences.
 

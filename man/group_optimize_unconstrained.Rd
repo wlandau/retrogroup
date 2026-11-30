@@ -23,17 +23,14 @@ iterations for each subgroup variable. A flip step fits one Cox model
 per subgroup level, and a swap step fits two Cox models.}
 
 \item{tolerance}{Non-negative number on the linear (natural) scale of
-the hazard ratio, not the log scale, and on the scale of the event
-fractions. The search for each subgroup variable stops when the loss
-\eqn{\Delta(x)} falls below \code{tolerance}. Because \eqn{\Delta(x)} is
-the Euclidean distance between the observed and assumed hazard ratios
-and event fractions themselves, a loss below \code{tolerance} guarantees
-that the observed hazard ratio and event fraction of every subgroup
-level are within \code{tolerance} of their assumed values.
+the hazard ratio, not the log scale. The search for each subgroup
+variable stops when the loss \eqn{\Delta} falls below \code{tolerance}.
+Because \eqn{\Delta} is the Euclidean distance between the observed
+and assumed hazard ratios themselves, a loss below \code{tolerance}
+guarantees that the observed hazard ratio of every subgroup level is
+within \code{tolerance} of its assumed value.
 The default of \code{1e-3} is much finer than the two decimal places
-hazard ratios are usually published with. However, the event fraction
-of level \eqn{k} moves in steps of \eqn{1 / n_k}, and the hazard ratio
-and event fraction terms may pull in different directions, so a small
+hazard ratios are usually published with. However, a small
 \code{tolerance} may be unreachable, in which case the search runs for all
 \code{iterations}. Larger values such as \code{1e-2} give faster but coarser
 fits.}
@@ -53,18 +50,11 @@ statistics in \code{summary}. Patient counts are not preserved.
 \code{group_optimize_unconstrained()} implements the
 "Optimization for unconstrained sampling" section of
 \code{vignette("optimization", package = "retrogroup")}, separately for each
-subgroup variable. The loss \eqn{\Delta(x)} is the Euclidean
-distance between the observed and assumed hazard ratios and event
-fractions of the levels of the subgroup variable, as defined in the
-"Loss function" section of that vignette. The observed event fraction
-of a level is its observed number of events divided by its assumed
-number of patients in \code{summary$patients}, and the assumed event
-fraction is \code{summary$events / summary$patients}. The denominator only
-puts the event counts on a scale comparable to the hazard ratios, so
-the event fraction terms are a soft constraint that steers the event
-counts toward \code{summary$events} without forcing them to match. The event
-fraction terms do not depend on the observed number of patients in each
-level. The observed hazard ratios come from a Cox proportional hazards
+subgroup variable. The loss \eqn{\Delta} is the Euclidean
+distance between the observed and assumed hazard ratios of the levels
+of the subgroup variable, as defined in the "Loss function" section of
+that vignette. The loss does not steer the number of patients or the
+number of events in each level. The observed hazard ratios come from a Cox proportional hazards
 model of each subgroup level with treatment as the only
 covariate, as in \code{\link[survival:coxph]{survival::coxph()}}. If the model cannot be fit for
 some subgroup level, for example because the level is empty or one of
@@ -74,7 +64,7 @@ Each iteration takes a flip step with probability 1/2 and a swap step
 otherwise, as defined in the "Moves" section of the vignette. If no
 swap is possible, the iteration takes a flip step instead. A flip step
 draws a patient \eqn{i} uniformly at random and moves that patient to
-the subgroup level \eqn{k} that minimizes \eqn{\Delta(x^{(i \to k)})},
+the subgroup level \eqn{k} that minimizes \eqn{\Delta^{(i \to k)}},
 or leaves the patient in place if the current level ties for the
 minimum. A swap step draws a pair of patients \eqn{(i, j)} uniformly
 at random from the pairs with \eqn{x_i \ne x_j} and exchanges their
@@ -95,13 +85,10 @@ guaranteed to equal the assumed counts in \code{summary}. Use
 \code{\link[=group_sample_constrained]{group_sample_constrained()}} to preserve the assumed number of
 patients.
 
-The timing of events within each subgroup level is not reproduced
-from the original data. We make no claims about the prognostic
-information of optimized subgroups, but
-\code{vignette("prognostic", package = "retrogroup")} examines it
-empirically. The statistician who uses the optimized data in an
-analysis, for example for covariate adjustment, is responsible for
-the consequences.
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups. The statistician
+who uses the optimized data in an analysis, for example for covariate
+adjustment, is responsible for the consequences.
 
 In addition to the requirements of \code{\link[=group_analysis_probability]{group_analysis_probability()}}, \code{patient}
 must have one column per subgroup variable in \code{summary}, named after

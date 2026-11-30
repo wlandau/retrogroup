@@ -6,9 +6,7 @@ optimize_test_problem <- function(variable = "node4") {
     z = data$patient$treatment,
     t = data$patient$time,
     d = data$patient$event,
-    hazard_ratio = summary$hazard_ratio,
-    patients = summary$patients,
-    events = summary$events
+    hazard_ratio = summary$hazard_ratio
   )
   list(data = data, summary = summary, problem = problem)
 }
@@ -78,9 +76,7 @@ test_that("optimize_flip() leaves the patient in place on a tie", {
     z = patient$treatment,
     t = patient$time,
     d = patient$event,
-    hazard_ratio = 1,
-    patients = nrow(patient),
-    events = sum(patient$event)
+    hazard_ratio = 1
   )
   x <- rep(1L, nrow(patient))
   terms <- retrogroup:::optimize_loss_terms(x, problem)

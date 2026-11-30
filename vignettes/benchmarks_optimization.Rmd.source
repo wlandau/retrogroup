@@ -64,7 +64,7 @@ Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("r
 
 ## Purpose
 
-`vignette("optimization", package = "retrogroup")` claims that optimization refines a sampled dataset until its subgroup hazard ratios match the target ones, and that it steers the subgroup event counts toward the target ones.
+`vignette("optimization", package = "retrogroup")` claims that optimization refines a sampled dataset until its subgroup hazard ratios match the target ones.
 This vignette tests that claim by simulation for `group_optimize_unconstrained()` and `group_optimize_constrained()`.
 For each optimized dataset, it reports:
 
@@ -100,7 +100,7 @@ Each replication of each method does the following:
 
 For the constrained method, the benchmark also checks the guarantees of `group_sample_constrained()` and `group_optimize_constrained()` in every replication.
 The number of patients in each subgroup level must exactly match the colon cancer summary statistics in the ground truth, and it must exactly match the assumed counts of the targets in the starting point and in the optimized dataset.
-The number of events is not checked, because optimization only steers it toward the target as a soft constraint.
+The number of events is not checked, because the loss targets hazard ratios only.
 The benchmark stops with an error if any count differs, so this vignette only renders if every constrained dataset matches.
 
 We test two methods, each with its matching sampler in steps 1 and 3:
@@ -127,8 +127,7 @@ The optimizers fit the Cox model directly and do not use the subgroup probabilit
 ### Settings
 
 Every optimization uses tolerance = `r format(tolerance)` and at most `r format(iterations)` iterations per subgroup variable.
-The loss is the Euclidean distance between the optimized and target hazard ratios and event fractions.
-Each event fraction is the event count of a subgroup level divided by the target number of patients $n_k$ of that level.
+The loss is the Euclidean distance between the optimized and target hazard ratios.
 So a loss below this tolerance means that every hazard ratio is within `r format(tolerance)` of its target, and every event count is within `r format(tolerance)` $\times n_k$ of its target.
 
 A run stops as soon as its loss falls below the tolerance.

@@ -127,9 +127,7 @@ test_that("optimize_constrained_variable() never increases the loss", {
     z = patient$treatment,
     t = patient$time,
     d = patient$event,
-    hazard_ratio = hazard_ratio,
-    patients = c(1L, 2L, 3L),
-    events = c(1L, 1L, 2L)
+    hazard_ratio = hazard_ratio
   )
   problem <- do.call(retrogroup:::optimize_problem, args)
   loss <- function(index) {
@@ -167,8 +165,6 @@ test_that("optimize_constrained_variable() only swaps patients", {
       t = patient$time,
       d = patient$event,
       hazard_ratio = summary$hazard_ratio,
-      patients = summary$patients,
-      events = summary$events,
       iterations = 1L,
       tolerance = 0
     )
@@ -190,8 +186,6 @@ test_that("optimize_constrained_variable() handles a single level", {
     t = patient$time,
     d = patient$event,
     hazard_ratio = 1,
-    patients = nrow(patient),
-    events = sum(patient$event),
     iterations = 10L,
     tolerance = 0
   )

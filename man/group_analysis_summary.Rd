@@ -45,8 +45,7 @@ For each level of each subgroup variable,
 \code{group_analysis_summary()} counts the patients and events in that
 level. These are the quantities \eqn{n_k} and \eqn{e_k} of
 \code{vignette("framing", package = "retrogroup")}, computed from the
-subgroup assignments in \code{patient} instead of assumed. Unlike the
-assumed \eqn{e_k}, the number of events of a level can be 0.
+subgroup assignments in \code{patient} instead of assumed.
 
 \code{group_analysis_summary()} also fits a Cox proportional hazards model
 by partial likelihood to the patients in each level, with treatment as
