@@ -133,7 +133,7 @@ In all cases, any downstream subgroup analyses should explicitly state the subgr
 ### Event counts
 
 We assume $\sum_{i = 1}^n d_i = \sum_{k = 1}^K e_k$: the sum of the subgroup event counts equals the total number of events in the patient-level data.
-Each $e_k$ must be at least 1, since a level with no events cannot support a hazard ratio, and must not exceed $n_k$.
+Each $e_k$ must be nonnegative and must not exceed $n_k$.
 
 As with $n_k$, strictly speaking, $e_k$ is the number of events among patients assigned to level $k$ of the reconstructed subgroup variable.
 
