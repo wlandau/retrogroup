@@ -58,12 +58,12 @@ P(d = 0 \mid x = k) &= P(d = 0 \mid x = k, z = 0) (1 - \bar{z}) + P(d = 0 \mid x
 \end{aligned}
 $$
 
-The probability of no event (survival) can be expressed in terms of the existing survival function at the unknown median follow-up time $\tau_k$.
+The probability of no event (survival) can be approximated in terms of the existing survival function at the unknown median follow-up time $\tau_k$.
 
 
 $$
 \begin{aligned}
-P(d = 0 \mid x, z) &= S(\tau_k \mid x, z) \\
+P(d = 0 \mid x, z) &\approx S(\tau_k \mid x, z) \\
 &= \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_x + \beta_x z))
 \end{aligned}
 $$
@@ -78,8 +78,7 @@ Putting it all together, we find:
 
 $$
 \begin{aligned}
-1 - \frac{e_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z} \\
-&= \exp(-\Lambda_0(\tau_k)) \left [ \exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z} \right ]
+1 - \frac{e_k}{n_k} &\approx \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_k) \exp(\hat{\gamma}_k + \beta_k)) \bar{z}
 \end{aligned}
 $$
 
@@ -89,19 +88,14 @@ We do this with the following two conditions:
 1. $\hat{\gamma}_1 = 0$ by definition.
 2. We assume all subgroup levels have the same censoring distribution, so all subgroup levels share the same median follow-up time so that $\tau_1 = \tau_2 = \dots = \tau_K$.
 
-With these conditions, we approximate the ratio of the survival probability of subgroup $k > 1$ relative to subgroup level $k = 1$:
+With these conditions, the approximation for subgroup level $k = 1$ has $\Lambda_0(\tau_1)$ as its only unknown:
 
 $$
-\frac{1 - \frac{e_k}{n_k}}{1 - \frac{e_1}{n_1}} \approx \frac{\exp(-\Lambda_0(\tau_k)) \left [ \exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z} \right ]}{\exp(-\Lambda_0(\tau_1)) \left [ \exp(\exp(\hat{\gamma}_1)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_1 + \beta_1)) \bar{z} \right ]}
+1 - \frac{e_1}{n_1} \approx \exp(-\Lambda_0(\tau_1))(1 - \bar{z}) + \exp(-\Lambda_0(\tau_1) \exp(\beta_1)) \bar{z}
 $$
 
-which simplifies to:
-
-$$
-\frac{1 - \frac{e_k}{n_k}}{1 - \frac{e_1}{n_1}} \approx \frac{\exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z}}{\exp(1) (1 - \bar{z})  + \exp(\exp(\beta_1)) \bar{z}} 
-$$
-
-A root finding algorithm can now solve for $\hat{\gamma}_k$ for $k > 1$.
+A root finding algorithm can solve this for $\Lambda_0(\tau_1)$.
+Then, with $\Lambda_0(\tau_k) = \Lambda_0(\tau_1)$ plugged into the approximation for subgroup level $k > 1$, a root finding algorithm can solve for $\hat{\gamma}_k$.
 
 ## Conditional expected hazard ratio
 
