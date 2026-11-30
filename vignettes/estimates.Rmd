@@ -92,11 +92,13 @@ We do this with the following two conditions:
 With these conditions, we approximate the ratio of the survival probability of subgroup $k > 1$ relative to subgroup level $k = 1$:
 
 $$
-\begin{aligned}
-\frac{1 - \frac{e_k}{n_k}}{1 - \frac{e_1}{n_1}} &= \frac{\exp(-\Lambda_0(\tau_k)) \left [ \exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z} \right ]}{\exp(-\Lambda_0(\tau_1)) \left [ \exp(\exp(\hat{\gamma}_1)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_1 + \beta_1)) \bar{z} \right ]} \\
-&= \frac{\exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z}}{\exp(\exp(\hat{\gamma}_1)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_1 + \beta_1)) \bar{z}} \\
-&= \frac{\exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z}}{\exp(1) (1 - \bar{z})  + \exp(\exp(\beta_1)) \bar{z}} 
-\end{aligned}
+\frac{1 - \frac{e_k}{n_k}}{1 - \frac{e_1}{n_1}} \approx \frac{\exp(-\Lambda_0(\tau_k)) \left [ \exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z} \right ]}{\exp(-\Lambda_0(\tau_1)) \left [ \exp(\exp(\hat{\gamma}_1)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_1 + \beta_1)) \bar{z} \right ]}
+$$
+
+which simplifies to:
+
+$$
+\frac{1 - \frac{e_k}{n_k}}{1 - \frac{e_1}{n_1}} \approx \frac{\exp(\exp(\hat{\gamma}_k)) (1 - \bar{z})  + \exp(\exp(\hat{\gamma}_k + \beta_k)) \bar{z}}{\exp(1) (1 - \bar{z})  + \exp(\exp(\beta_1)) \bar{z}} 
 $$
 
 A root finding algorithm can now solve for $\hat{\gamma}_k$ for $k > 1$.
