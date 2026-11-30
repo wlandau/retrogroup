@@ -528,7 +528,9 @@ A narrow bar around zero means that each individual optimized dataset reproduces
 
 The second figure shows the precision of the mean.
 Points are means over replications, and bars are 95% confidence intervals of the mean difference.
-If a confidence interval excludes zero, the mean differs from its target by more than Monte Carlo error can explain, so the optimizer is biased for that subgroup level.
+If a confidence interval excludes zero, the mean differs from its target by more than Monte Carlo error can explain.
+If the difference is small (e.g. on the order of 0.001 or less), then the difference is within the tolerance in this simulation study and thus negligible.
+Otherwise, the optimizer may have a problematic level of bias for that subgroup level.
 
 <div class="figure">
 <img src="benchmarks_optimization_figures/colon-mean-plot-1.png" alt="Column of dot-and-interval panels for the hazard ratio. Rows are the methods, and each panel has one horizontal 95% confidence interval of the mean per colon subgroup level, plotted as mean optimized estimate minus target with a vertical reference line at zero. Intervals that exclude zero are red, and the rest are blue."  />
@@ -543,8 +545,8 @@ The table and figure summarize the optimization runs: the elapsed time of each r
 
 |Method        | Runs| Median seconds| 95th percentile seconds| Max seconds| Fraction warned|
 |:-------------|----:|--------------:|-----------------------:|-----------:|---------------:|
-|Unconstrained | 1000|          0.023|                   0.057|       0.149|           0.000|
-|Constrained   | 1000|          0.014|                   0.037|       0.134|           0.000|
+|Unconstrained | 1000|          0.023|                   0.055|       0.145|           0.000|
+|Constrained   | 1000|          0.014|                   0.037|       0.130|           0.000|
 
 
 
