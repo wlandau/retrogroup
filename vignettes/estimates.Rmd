@@ -103,7 +103,6 @@ $$
 
 A root finding algorithm can now solve for $\hat{\gamma}_k$ for $k > 1$.
 
-
 ## Conditional expected hazard ratio
 
 Before we derive the baseline cumulative hazard, we first need to estimate the conditional expectation of the overall hazard ratio given survival up to time $t$ and treatment arm $z$, marginalized over subgroup level $x$:
