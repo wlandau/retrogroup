@@ -15,7 +15,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r setup}
+```{r setup, include = FALSE}
 library(retrogroup)
 ```
 
@@ -49,6 +49,7 @@ We keep the death endpoint and compare levamisole plus fluorouracil (treatment) 
 Below, variables `treatment`, `time` (days), and `event` correspond to $z_i$, $t_i$, and $d_i$, respectively.
 
 ```{r}
+library(retrogroup)
 patient <- group_data_patient(
   group_example_patient(),
   arm = "arm",
