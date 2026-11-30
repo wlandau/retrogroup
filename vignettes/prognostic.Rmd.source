@@ -220,10 +220,14 @@ benchmark <- function(colon, reps) {
 }
 
 # Summarize the estimates over replications: one row per method, stage,
-# and subgroup level. Replications whose model cannot be fit are dropped
-# and counted in the failed column.
+# and subgroup level. difference is the log prognostic hazard ratio of a
+# replicate minus the true one. Its mean has a 95% confidence interval
+# (ci_lower, ci_upper) from the Monte Carlo standard error, and q_lower
+# and q_upper bound the central 95% of the differences. Replications
+# whose model cannot be fit are dropped and counted in the failed column.
 summarize_estimates <- function(estimates, truth) {
   estimates$true <- truth$estimate[match(estimates$subgroup, truth$subgroup)]
+  estimates$difference <- log(estimates$estimate) - log(estimates$true)
   estimates$covered <- estimates$lower <= estimates$true &
     estimates$true <= estimates$upper
   groups <- split(
@@ -233,14 +237,17 @@ summarize_estimates <- function(estimates, truth) {
   )
   rows <- lapply(groups, \(group) {
     fit <- group[!is.na(group$estimate), ]
+    margin <- stats::qnorm(0.975) * stats::sd(fit$difference) / sqrt(nrow(fit))
     data.frame(
       method = group$method[1L],
       stage = group$stage[1L],
       subgroup = group$subgroup[1L],
       mean = mean(fit$estimate),
-      median = stats::median(fit$estimate),
-      q_lower = stats::quantile(fit$estimate, 0.025, names = FALSE),
-      q_upper = stats::quantile(fit$estimate, 0.975, names = FALSE),
+      difference = mean(fit$difference),
+      ci_lower = mean(fit$difference) - margin,
+      ci_upper = mean(fit$difference) + margin,
+      q_lower = stats::quantile(fit$difference, 0.025, names = FALSE),
+      q_upper = stats::quantile(fit$difference, 0.975, names = FALSE),
       mean_lower = mean(fit$lower),
       mean_upper = mean(fit$upper),
       coverage = mean(fit$covered),
@@ -301,49 +308,32 @@ show_table <- function(summary, truth) {
   )
 }
 
-show_plot <- function(summary, truth) {
-  rows <- c("Truth", paste(rep(names(methods), each = 2L), stages))
-  replicates <- data.frame(
-    subgroup = summary$subgroup,
-    row = paste(summary$method, summary$stage),
-    estimate = summary$median,
-    lower = summary$q_lower,
-    upper = summary$q_upper,
-    type = "Replicates"
-  )
-  true <- data.frame(
-    subgroup = factor(truth$subgroup, levels = truth$subgroup),
-    row = "Truth",
-    estimate = truth$estimate,
-    lower = truth$lower,
-    upper = truth$upper,
-    type = "Truth"
-  )
-  data <- rbind(true, replicates)
-  data$row <- factor(data$row, levels = rows)
-  ggplot(data, aes(x = estimate, xmin = lower, xmax = upper, y = row)) +
-    geom_vline(xintercept = 1, color = "#8c8b86") +
-    geom_vline(
-      data = true,
-      aes(xintercept = estimate),
-      color = "#d6542a",
-      linetype = "dashed"
+show_plot <- function(summary) {
+  rows <- paste(rep(names(methods), each = 2L), stages)
+  summary$row <- factor(paste(summary$method, summary$stage), levels = rows)
+  ggplot(summary, aes(y = row)) +
+    geom_vline(xintercept = 0, color = "#8c8b86") +
+    geom_linerange(
+      aes(xmin = q_lower, xmax = q_upper),
+      color = "#2a78d6",
+      linewidth = 0.4
     ) +
-    geom_pointrange(aes(color = type), size = 0.4) +
+    geom_errorbar(
+      aes(xmin = ci_lower, xmax = ci_upper),
+      color = "#2a78d6",
+      width = 0.4,
+      orientation = "y"
+    ) +
+    geom_point(aes(x = difference), color = "#2a78d6", size = 1.2) +
     facet_wrap(~ subgroup, ncol = 1L) +
-    scale_x_log10() +
     scale_y_discrete(limits = rev) +
-    scale_color_manual(
-      values = c(Truth = "#d6542a", Replicates = "#2a78d6"),
-      guide = "none"
-    ) +
     labs(
       title = paste(
-        "Bars: 95% confidence interval (Truth rows)",
-        "central 95% probability mass of replications (other rows)",
+        "Thin bars: central 95% probability mass of the differences",
+        "capped bars: 95% confidence interval of the mean difference",
         sep = "\nand "
       ),
-      x = "Prognostic hazard ratio (log scale)",
+      x = "Log prognostic hazard ratio: replicate minus truth",
       y = NULL
     ) +
     theme_minimal(base_size = 11) +
@@ -458,13 +448,13 @@ if (failed > 0L) {
 }
 ```
 
-The figure compares the replicates with the truth.
-The top row of each panel is the true prognostic hazard ratio with its 95% confidence interval, and the dashed line marks it.
-Each other row is one method and stage: the point is the median over replications, and the bar spans the central 95% of replications.
-The solid gray line marks a hazard ratio of 1, which means no prognostic effect.
+The figure shows the difference between the log prognostic hazard ratio of each replicate and the true one.
+Each row is one method and stage: the point is the mean difference over replications, and the capped bar is its 95% confidence interval, the mean plus or minus 1.96 Monte Carlo standard errors.
+The thin bar spans the central 95% of the differences.
+The solid gray line marks a difference of 0, which means the replicate has the true prognostic hazard ratio.
 
-```{r colon-plot, echo = FALSE, fig.height = 6, fig.alt = "Forest plot with one panel per colon subgroup variable. Each panel has a row for the true prognostic hazard ratio with its confidence interval, then one row each for the sampled and optimized datasets of the unconstrained and constrained methods, on a log scale, with a dashed line at the true hazard ratio and a solid line at 1.", fig.cap = "Colon cancer example: prognostic hazard ratio of each subgroup level. The top row of each panel is the truth with its 95% confidence interval. Other rows are medians over replications, and bars span the central 95% of replications."}
-show_plot(estimates, colon$truth)
+```{r colon-plot, echo = FALSE, fig.height = 6, fig.alt = "Forest plot with one panel per colon subgroup variable. Each panel has one row each for the sampled and optimized datasets of the unconstrained and constrained methods. Each row shows the mean difference between the replicate and true log prognostic hazard ratios, a capped bar for its confidence interval, and a thin bar for the central 95% of the differences, with a solid line at 0.", fig.cap = "Colon cancer example: log prognostic hazard ratio of each subgroup level, replicate minus truth. Points are means over replications, capped bars are 95% confidence intervals of the means, and thin bars span the central 95% of the differences."}
+show_plot(estimates)
 ```
 
 ### Convergence
