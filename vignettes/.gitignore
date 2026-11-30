@@ -2,3 +2,6 @@
 *.R
 *_files
 !render.R
+
+/.quarto/
+**/*.quarto_ipynb
