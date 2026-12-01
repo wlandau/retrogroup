@@ -165,7 +165,7 @@ Both optimizers target hazard ratios only, so the event counts are not guarantee
 
 ```{r, eval = TRUE}
 set.seed(0)
-optimized <- group_optimize_constrained(sample, summary)
+optimized <- group_optimize_constrained(sample, summary, tolerance = 1e-4)
 ```
 
 `group_analysis_summary()` computes the subgroup statistics of a patient-level dataset.

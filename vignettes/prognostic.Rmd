@@ -41,13 +41,13 @@ simulated_reps <- 20L       # Replications per simulated dataset and method. Ful
 
 </details>
 
-Rendered on 2026-11-30 with `retrogroup` 0.0.3 at commit [35499a3](https://github.com/wlandau/retrogroup/commit/35499a31344cbeee5fe869dcfd04c50e255d984f).
+Rendered on 2026-12-01 with `retrogroup` 0.0.3.9000 at commit [b766145](https://github.com/wlandau/retrogroup/commit/b76614541854be0d0916d17fbaa7b85b285636ee).
 
 ## Purpose
 
 `vignette("estimates", package = "retrogroup")` estimates a prognostic effect for each subgroup level from the assumed event counts, and `vignette("sampling", package = "retrogroup")` samples subgroups from the model in `vignette("model", package = "retrogroup")`, which includes these effects.
 So the prognostic hazard ratios of sampled datasets should move away from 1 toward those of the true subgroups.
-The loss function in `vignette("optimization", package = "retrogroup")` targets hazard ratios only, so we make no prediction about optimized datasets.
+The loss function in `vignette("optimization", package = "retrogroup")` steers the event counts only softly, so we make no prediction about optimized datasets.
 This vignette checks by simulation how well sampled and optimized datasets recover the prognostic hazard ratios of the true subgroups.
 
 ## Method
@@ -669,7 +669,7 @@ colon_results <- run_benchmark(
 
 ### Estimates
 
-The model could not be fit in 1 combinations of replicate dataset and subgroup level, which are excluded from the figure.
+
 
 <div class="figure">
 <img src="prognostic_figures/colon-plot-1.png" alt="Grid of histograms with one row per non-reference colon subgroup level and one column per method and stage. Each histogram shows the prognostic hazard ratio of each replicate dataset minus the true one, with a solid gray line at zero and a dashed line at the mean."  />
@@ -771,8 +771,8 @@ The model could not be fit in 1 combinations of replicate dataset and subgroup l
 
 |Method        | Runs| Fraction warned|
 |:-------------|----:|---------------:|
-|Unconstrained | 1000|           0.002|
-|Constrained   | 1000|           0.000|
+|Unconstrained | 1000|           0.872|
+|Constrained   | 1000|           0.934|
 
 
 
@@ -862,8 +862,8 @@ simulated_runs <- do.call(rbind, lapply(simulated_results, \(x) x$runs))
 
 |Method        | Runs| Fraction warned|
 |:-------------|----:|---------------:|
-|Unconstrained | 1000|           0.000|
-|Constrained   | 1000|           0.000|
+|Unconstrained | 1000|           0.003|
+|Constrained   | 1000|           0.002|
 
 
 
