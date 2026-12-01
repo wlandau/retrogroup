@@ -82,20 +82,20 @@ survival::coxph(Surv(time, event) ~ treatment * level, ties = "efron")
 where `level` is the subgroup variable, and its reference level is the first level in the summary statistics.
 The model has a treatment effect, a subgroup effect, and a treatment by subgroup interaction.
 The prognostic hazard ratio of a non-reference level is the exponential of its main effect coefficient: the hazard of that level relative to the reference level in the control arm.
-We report each prognostic hazard ratio with its 95% Wald confidence interval.
+The table of true prognostic hazard ratios shows their 95% Wald confidence intervals.
 
 ### Design
 
 The colon cancer patients of `group_example_patient()` come from `survival::colon`, so their true subgroups are known.
-We fit the model to the true subgroups once, and the resulting prognostic hazard ratios and confidence intervals are the truth.
+We fit the model to the true subgroups once, and the resulting prognostic hazard ratios are the truth.
 
 Each replication of each method then does the following:
 
 1. **Hide the subgroups.** Keep only the patient-level survival data and the summary statistics of `group_example_summary()`.
 2. **Sampling.** Draw a sampled dataset with the method's sampler.
 3. **Optimization.** Optimize the sampled dataset toward the summary statistics with the method's optimizer.
-   Record whether the optimizer warned that the loss did not fall below the tolerance.
-4. **Comparison.** Fit the model to the sampled dataset and to the optimized dataset, and record the prognostic hazard ratios and their confidence intervals.
+   Record the elapsed time of the optimizer and whether it warned that the loss did not fall below the tolerance.
+4. **Comparison.** Fit the model to the sampled dataset and to the optimized dataset, and subtract the true prognostic hazard ratios from their prognostic hazard ratios.
 
 We test two methods:
 
@@ -109,25 +109,10 @@ Optimization targets hazard ratios only and does not steer the event counts, so 
 
 Every optimization uses tolerance = `r format(tolerance)` and at most `r format(iterations)` iterations per subgroup variable.
 
+```{r benchmarks, fold = TRUE, code = readLines("benchmarks.R")}
+```
+
 ```{r helpers, fold = TRUE}
-methods <- list(
-  Unconstrained = list(
-    sample = group_sample_unconstrained,
-    optimize = group_optimize_unconstrained
-  ),
-  Constrained = list(
-    sample = group_sample_constrained,
-    optimize = group_optimize_constrained
-  )
-)
-
-stages <- c("Sampled", "Optimized")
-
-# Row-bind one named element across a list of results.
-collect <- function(results, name) {
-  do.call(rbind, lapply(results, `[[`, name))
-}
-
 # Prognostic hazard ratios of one subgroup variable: the exponentials of
 # the main effect coefficients of the subgroup in the Cox model
 # Surv(time, event) ~ treatment * level, with 95% Wald confidence
@@ -167,107 +152,37 @@ prognostic_table <- function(data, summary) {
   do.call(rbind, rows)
 }
 
-# Call an optimizer. Record whether it warned that the loss did not fall
-# below the tolerance.
-optimize_once <- function(optimize, start, summary) {
-  warned <- FALSE
-  optimized <- withCallingHandlers(
-    optimize(start, summary, iterations = iterations, tolerance = tolerance),
-    retrogroup_warning = function(condition) {
-      warned <<- TRUE
-      invokeRestart("muffleWarning")
-    }
+# Pair the prognostic hazard ratios of a dataset with the true ones.
+compare_prognostic <- function(data, stage, colon) {
+  estimates <- prognostic_table(data, colon$summary)
+  data.frame(
+    stage = stage,
+    subgroup = colon$truth$subgroup,
+    target = colon$truth$estimate,
+    estimate = estimates$estimate[
+      match(colon$truth$subgroup, estimates$subgroup)
+    ]
   )
-  list(optimized = optimized, warned = warned)
 }
 
 # One replication of one method, following steps 1 to 4 of the Design
-# section. Returns a list with estimates (one row per stage and subgroup
-# level) and runs (one row).
+# section. Returns estimates (one row per stage and subgroup level) and
+# runs (one row).
 replication <- function(method, colon) {
   sampled <- method$sample(colon$patient, colon$summary)
-  run <- optimize_once(method$optimize, sampled, colon$summary)
-  estimates <- rbind(
-    cbind(stage = "Sampled", prognostic_table(sampled, colon$summary)),
-    cbind(stage = "Optimized", prognostic_table(run$optimized, colon$summary))
+  run <- optimize_once(
+    method$optimize,
+    sampled,
+    colon$summary,
+    iterations,
+    tolerance
   )
-  list(estimates = estimates, runs = data.frame(warned = run$warned))
-}
-
-# Run many replications of every method. Returns a list with estimates
-# (one row per method, replication, stage, and subgroup level) and runs
-# (one row per optimization run).
-benchmark <- function(colon, reps) {
-  by_method <- lapply(names(methods), \(name) {
-    results <- replicate(
-      reps,
-      replication(methods[[name]], colon),
-      simplify = FALSE
-    )
-    list(
-      estimates = cbind(method = name, collect(results, "estimates")),
-      runs = cbind(method = name, collect(results, "runs"))
-    )
-  })
-  estimates <- collect(by_method, "estimates")
-  runs <- collect(by_method, "runs")
-  # Factor levels fix the order of rows in tables and figures.
-  estimates$method <- factor(estimates$method, levels = names(methods))
-  estimates$stage <- factor(estimates$stage, levels = stages)
-  estimates$subgroup <- factor(estimates$subgroup, levels = colon$truth$subgroup)
-  runs$method <- factor(runs$method, levels = names(methods))
-  list(estimates = estimates, runs = runs)
-}
-
-# Summarize the estimates over replications: one row per method, stage,
-# and subgroup level. difference is the log prognostic hazard ratio of a
-# replicate minus the true one. Its mean has a 95% confidence interval
-# (ci_lower, ci_upper) from the Monte Carlo standard error, and q_lower
-# and q_upper bound the central 95% of the differences. Replications
-# whose model cannot be fit are dropped and counted in the failed column.
-summarize_estimates <- function(estimates, truth) {
-  estimates$true <- truth$estimate[match(estimates$subgroup, truth$subgroup)]
-  estimates$difference <- log(estimates$estimate) - log(estimates$true)
-  estimates$covered <- estimates$lower <= estimates$true &
-    estimates$true <= estimates$upper
-  groups <- split(
-    estimates,
-    estimates[c("subgroup", "stage", "method")],
-    drop = TRUE
-  )
-  rows <- lapply(groups, \(group) {
-    fit <- group[!is.na(group$estimate), ]
-    margin <- stats::qnorm(0.975) * stats::sd(fit$difference) / sqrt(nrow(fit))
-    data.frame(
-      method = group$method[1L],
-      stage = group$stage[1L],
-      subgroup = group$subgroup[1L],
-      mean = mean(fit$estimate),
-      difference = mean(fit$difference),
-      ci_lower = mean(fit$difference) - margin,
-      ci_upper = mean(fit$difference) + margin,
-      q_lower = stats::quantile(fit$difference, 0.025, names = FALSE),
-      q_upper = stats::quantile(fit$difference, 0.975, names = FALSE),
-      mean_lower = mean(fit$lower),
-      mean_upper = mean(fit$upper),
-      coverage = mean(fit$covered),
-      failed = sum(is.na(group$estimate))
-    )
-  })
-  out <- do.call(rbind, rows)
-  out <- out[order(out$subgroup, out$method, out$stage), ]
-  rownames(out) <- NULL
-  out
-}
-
-format_number <- function(x) {
-  formatC(x, digits = 3L, format = "f")
-}
-
-format_interval <- function(estimate, lower, upper) {
-  paste0(
-    format_number(estimate),
-    " (", format_number(lower), ", ", format_number(upper), ")"
+  list(
+    estimates = rbind(
+      compare_prognostic(sampled, "Sampled", colon),
+      compare_prognostic(run$optimized, "Optimized", colon)
+    ),
+    runs = data.frame(seconds = run$seconds, warned = run$warned)
   )
 }
 
@@ -275,91 +190,14 @@ show_truth <- function(truth) {
   knitr::kable(
     data.frame(
       Subgroup = truth$subgroup,
-      `Prognostic HR (95% CI)` = format_interval(
-        truth$estimate,
-        truth$lower,
-        truth$upper
+      `Prognostic HR (95% CI)` = paste0(
+        format_number(truth$estimate),
+        " (", format_number(truth$lower), ", ",
+        format_number(truth$upper), ")"
       ),
       check.names = FALSE
     ),
     align = c("l", "r"),
-    row.names = FALSE
-  )
-}
-
-show_table <- function(summary, truth) {
-  true <- truth[match(summary$subgroup, truth$subgroup), ]
-  knitr::kable(
-    data.frame(
-      Subgroup = summary$subgroup,
-      Method = summary$method,
-      Stage = summary$stage,
-      `True HR` = format_number(true$estimate),
-      `Mean HR` = format_number(summary$mean),
-      `Mean 95% CI` = paste0(
-        "(", format_number(summary$mean_lower), ", ",
-        format_number(summary$mean_upper), ")"
-      ),
-      Coverage = format_number(summary$coverage),
-      check.names = FALSE
-    ),
-    align = c("l", "l", "l", rep("r", 4L)),
-    row.names = FALSE
-  )
-}
-
-show_plot <- function(summary) {
-  rows <- paste(rep(names(methods), each = 2L), stages)
-  summary$row <- factor(paste(summary$method, summary$stage), levels = rows)
-  ggplot(summary, aes(y = row)) +
-    geom_vline(xintercept = 0, color = "#8c8b86") +
-    geom_linerange(
-      aes(xmin = q_lower, xmax = q_upper),
-      color = "#2a78d6",
-      linewidth = 0.4
-    ) +
-    geom_errorbar(
-      aes(xmin = ci_lower, xmax = ci_upper),
-      color = "#2a78d6",
-      width = 0.4,
-      orientation = "y"
-    ) +
-    geom_point(aes(x = difference), color = "#2a78d6", size = 1.2) +
-    facet_wrap(~ subgroup, ncol = 1L) +
-    scale_y_discrete(limits = rev) +
-    labs(
-      title = paste(
-        "Thin bars: central 95% probability mass of the differences",
-        "capped bars: 95% confidence interval of the mean difference",
-        sep = "\nand "
-      ),
-      x = "Log prognostic hazard ratio: replicate minus truth",
-      y = NULL
-    ) +
-    theme_minimal(base_size = 11) +
-    theme(
-      plot.title.position = "plot",
-      panel.grid.minor = element_blank(),
-      panel.grid.major.y = element_blank(),
-      panel.spacing = grid::unit(1, "lines"),
-      strip.text = element_text(hjust = 0)
-    )
-}
-
-show_runs_table <- function(runs) {
-  warned <- stats::aggregate(
-    warned ~ method,
-    data = runs,
-    FUN = \(w) c(length(w), mean(w))
-  )
-  knitr::kable(
-    data.frame(
-      Method = warned$method,
-      Runs = warned$warned[, 1L],
-      `Fraction warned` = format_number(warned$warned[, 2L]),
-      check.names = FALSE
-    ),
-    align = c("l", "r", "r"),
     row.names = FALSE
   )
 }
@@ -372,13 +210,9 @@ The true subgroups come from `survival::colon`, with the same patients and the s
 ```{r colon}
 data <- survival::colon
 data <- data[data$etype == 2 & data$rx %in% c("Obs", "Lev+5FU"), ]
-patient <- group_data_patient(
-  group_example_patient(),
-  arm = "arm",
-  treatment = "Lev+5FU",
-  time = "time",
-  event = "event"
-)
+colon <- example_colon()
+patient <- colon$patient
+summary <- colon$summary
 true_subgroups <- patient
 true_subgroups$age <- factor(
   ifelse(data$age < 60, "under 60", "60 or over"),
@@ -392,25 +226,13 @@ true_subgroups$sex <- factor(
   ifelse(data$sex == 1, "male", "female"),
   levels = c("female", "male")
 )
-summary <- group_data_summary(
-  group_example_summary(),
-  variable = "variable",
-  level = "level",
-  patients = "patients",
-  events = "events",
-  hazard_ratio = "hazard_ratio"
-)
 # The true subgroups must reproduce the summary statistics exactly.
 true_statistics <- group_analysis_summary(true_subgroups, unique(summary$variable))
 stopifnot(
   identical(true_statistics$patients, summary$patients),
   all(true_statistics$events == summary$events)
 )
-colon <- list(
-  patient = patient,
-  summary = summary,
-  truth = prognostic_table(true_subgroups, summary)
-)
+colon$truth <- prognostic_table(true_subgroups, summary)
 ```
 
 The true prognostic hazard ratios are:
@@ -423,44 +245,47 @@ We run `r reps` replications of each method.
 
 ```{r benchmark}
 set.seed(1)
-results <- benchmark(colon, reps = reps)
-estimates <- summarize_estimates(results$estimates, colon$truth)
+results <- run_benchmark(
+  benchmark_methods(),
+  reps = reps,
+  replication = \(method) replication(method, colon)
+)
 ```
 
 ### Estimates
 
-The table compares the true prognostic hazard ratio of each subgroup level with the sampled and optimized ones.
-`Mean HR` is the mean prognostic hazard ratio over replications.
-`Mean 95% CI` contains the means of the lower and upper bounds of the confidence intervals.
-`Coverage` is the fraction of replications whose confidence interval contains the true prognostic hazard ratio.
-
-```{r, echo = FALSE}
-show_table(estimates, colon$truth)
-```
+The figure shows histograms of the difference between the prognostic hazard ratio of each sampled or optimized dataset and the true one, with one panel per subgroup level, method, and stage.
+A histogram centred on zero means the reconstructed subgroups recover the true prognostic hazard ratio on average, and its width shows how far a single reconstructed dataset can stray from the truth.
 
 ```{r, echo = FALSE, results = "asis"}
-failed <- sum(estimates$failed)
+failed <- sum(is.na(results$estimates$estimate))
 if (failed > 0L) {
   cat(
     "The model could not be fit in", failed,
-    "replicate datasets, which are excluded from the table and figure.\n"
+    "combinations of replicate dataset and subgroup level,",
+    "which are excluded from the figure.\n"
   )
 }
 ```
 
-The figure shows the difference between the log prognostic hazard ratio of each replicate and the true one.
-Each row is one method and stage: the point is the mean difference over replications, and the capped bar is its 95% confidence interval, the mean plus or minus 1.96 Monte Carlo standard errors.
-The thin bar spans the central 95% of the differences.
-The solid gray line marks a difference of 0, which means the replicate has the true prognostic hazard ratio.
-
-```{r colon-plot, echo = FALSE, fig.height = 6, fig.alt = "Forest plot with one panel per colon subgroup variable. Each panel has one row each for the sampled and optimized datasets of the unconstrained and constrained methods. Each row shows the mean difference between the replicate and true log prognostic hazard ratios, a capped bar for its confidence interval, and a thin bar for the central 95% of the differences, with a solid line at 0.", fig.cap = "Colon cancer example: log prognostic hazard ratio of each subgroup level, replicate minus truth. Points are means over replications, capped bars are 95% confidence intervals of the means, and thin bars span the central 95% of the differences."}
-show_plot(estimates)
+```{r colon-plot, echo = FALSE, fig.height = 5, fig.width = 9, fig.alt = "Grid of histograms with one row per non-reference colon subgroup level and one column per method and stage. Each histogram shows the prognostic hazard ratio of each replicate dataset minus the true one, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Colon cancer example: prognostic hazard ratio of each subgroup level, replicate minus truth, for the sampled and optimized datasets of each method. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(
+  results$estimates,
+  columns = c("method", "stage"),
+  xlab = "Prognostic hazard ratio: replicate minus truth"
+)
 ```
 
-### Convergence
+### Time and convergence
 
 The table reports the fraction of optimization runs that warned that the loss did not fall below the tolerance.
 
 ```{r, echo = FALSE}
-show_runs_table(results$runs)
+table_convergence(results$runs)
+```
+
+The figure shows histograms of the elapsed time of each optimization run.
+
+```{r colon-runs-plot, echo = FALSE, fig.alt = "Histograms of the elapsed seconds per optimization run on a log scale, one panel per method. Bars are stacked by whether the run converged or warned that the loss did not fall below the tolerance.", fig.cap = "Colon cancer example: elapsed seconds per optimization run for each method. Bars are stacked by whether the run converged or warned."}
+plot_seconds(results$runs)
 ```

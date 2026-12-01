@@ -41,6 +41,7 @@
 ^vignettes/.*_files$
 ^vignettes/.*\.Rmd\.source$
 ^vignettes/render\.R$
+^vignettes/benchmarks\.R$
 ^profiling$
 ^src/.*\.o$
 ^src/.*\.so$
