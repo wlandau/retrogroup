@@ -27,7 +27,7 @@
 ^dump\.rdb$
 ^CODE_OF_CONDUCT.md$
 ^codemeta\.json$
-^CONTRIBUTING.md$
+^CONTRIBUTING\.md$
 ^pkgdown$
 ^README\.md$
 ^README\.Rmd$

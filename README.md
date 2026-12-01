@@ -235,4 +235,69 @@ A reconstructed dataset is not the original data, and the statistician who uses 
 
 See [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html) for the method and the [optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html) for its performance.
 
+## Code of conduct
+
+Please note that this package is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md).
+
+## AI usage
+
+This package was designed and implemented with the help of generative AI.
+The human author used Claude Fable 5.2 to search for the statistical resources that serve as the foundation of the methodology (including but not limited to Rodríguez (2010), Lin (2007), and Klein and Moeschberger (2003)) and discuss their contents.
+Then, the human author wrote almost all the primary methodology vignettes from scratch, with only a light touch of GitHub Copilot (powered by Claude Sonnet 5) just to catch spelling and notation errors:
+
+- [The motivating problem](https://wlandau.github.io/retrogroup/articles/framing.html)
+- [The model and posterior](https://wlandau.github.io/retrogroup/articles/model.html)
+- [Sampling subgroups](https://wlandau.github.io/retrogroup/articles/sampling.html)
+- [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html)
+- [Estimates of unknown model parameters](https://wlandau.github.io/retrogroup/articles/estimates.html)
+
+The remaining vignettes were drafted by Claude Fable 5.2 and Claude Opus 5.5, then carefully reviewed by the human author for correctness and consistency:
+
+- [The usage guide](https://wlandau.github.io/retrogroup/#usage)
+- [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html)
+- [Sampling benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html)
+- [Optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html)
+- [Prognostic benchmarks](https://wlandau.github.io/retrogroup/articles/prognostic.html)
+
+The vignettes dictate every part of the method from a combination of first principles and explicitly cited sources.
+Together, they form a complete specification of all the methods and algorithms implemented in the package, with the exception of `retrogroup:::analysis_fit()`, which is already specified by Efron (1977) and tested extensively in `tests/testthat/test-analysis_fit.R` against `survival::coxph(ties = "efron")`, tests thoroughly reviewed by the human author.
+Using the vignettes and Efron (1977) as guides, Claude Opus 5.5 with Claude Code version 2.1.326 implemented the remaining functions, function documentation pages, and tests of the package, which were then carefully reviewed by the human author for correctness and consistency.
+The human author takes full responsibility for the correctness and consistency of the statistical methodology and its implementation.
+
+## Citation
+
+``` r
+citation("targets")
+```
+
+## References
+
+<div id="refs" class="references csl-bib-body hanging-indent">
+
+<div id="ref-efron1977" class="csl-entry">
+
+Efron, Bradley. 1977. “The Efficiency of <span class="nocase">Cox’s</span> Likelihood Function for Censored Data.” *Journal of the American Statistical Association* 72 (359): 557–65. <https://doi.org/10.1080/01621459.1977.10480613>.
+
+</div>
+
+<div id="ref-klein2003" class="csl-entry">
+
+Klein, John P., and Melvin L. Moeschberger. 2003. *Survival Analysis: Techniques for Censored and Truncated Data*. 2nd ed. Statistics for Biology and Health. Springer. <https://doi.org/10.1007/b97377>.
+
+</div>
+
+<div id="ref-lin2007" class="csl-entry">
+
+Lin, D. Y. 2007. “On the Breslow Estimator.” *Lifetime Data Analysis* 13 (4): 471–80. <https://doi.org/10.1007/s10985-007-9048-y>.
+
+</div>
+
+<div id="ref-rodriguez2010" class="csl-entry">
+
+Rodríguez, Germán. 2010. *Parametric Survival Models*. <https://grodri.github.io/survival/ParametricSurvival.pdf>.
+
+</div>
+
+</div>
+
 [^1]: via `group_analysis_probability()`

@@ -2,6 +2,7 @@
 output:
   github_document:
     pandoc_args: ["--wrap=preserve"]
+bibliography: inst/bibliography.bib
 ---
 
 ```{r, include = FALSE}
@@ -185,3 +186,40 @@ We make no claims about the prognostic information of optimized subgroups, but t
 A reconstructed dataset is not the original data, and the statistician who uses it in an analysis, for example for covariate adjustment, is responsible for the consequences.
 
 See [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html) for the method and the [optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html) for its performance.
+
+## Code of conduct
+
+Please note that this package is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md).
+
+## AI usage
+
+This package was designed and implemented with the help of generative AI.
+The human author used Claude Fable 5.2 to search for the statistical resources that serve as the foundation of the methodology (including but not limited to @rodriguez2010, @lin2007,  and @klein2003) and discuss their contents.
+Then, the human author wrote almost all the primary methodology vignettes from scratch, with only a light touch of GitHub Copilot (powered by Claude Sonnet 5) just to catch spelling and notation errors:
+
+* [The motivating problem](https://wlandau.github.io/retrogroup/articles/framing.html)
+* [The model and posterior](https://wlandau.github.io/retrogroup/articles/model.html)
+* [Sampling subgroups](https://wlandau.github.io/retrogroup/articles/sampling.html)
+* [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html)
+* [Estimates of unknown model parameters](https://wlandau.github.io/retrogroup/articles/estimates.html)
+
+The remaining vignettes were drafted by Claude Fable 5.2 and Claude Opus 5.5, then carefully reviewed by the human author for correctness and consistency:
+
+* [The usage guide](https://wlandau.github.io/retrogroup/#usage)
+* [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html)
+* [Sampling benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html)
+* [Optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html)
+* [Prognostic benchmarks](https://wlandau.github.io/retrogroup/articles/prognostic.html)
+
+The vignettes dictate every part of the method from a combination of first principles and explicitly cited sources.
+Together, they form a complete specification of all the methods and algorithms implemented in the package, with the exception of `retrogroup:::analysis_fit()`, which is already specified by @efron1977 and tested extensively in `tests/testthat/test-analysis_fit.R` against `survival::coxph(ties = "efron")`, tests thoroughly reviewed by the human author.
+Using the vignettes and @efron1977 as guides, Claude Opus 5.5 with Claude Code version 2.1.326 implemented the remaining functions, function documentation pages, and tests of the package, which were then carefully reviewed by the human author for correctness and consistency.
+The human author takes full responsibility for the correctness and consistency of the statistical methodology and its implementation.
+
+## Citation
+
+```{r, comment = NA_character_, warning = FALSE}
+citation("targets")
+```
+
+## References
