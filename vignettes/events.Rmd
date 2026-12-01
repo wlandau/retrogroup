@@ -23,21 +23,20 @@ The methods in this package assume the subgroup-level event counts $e_1, \ldots,
 `retrogroup` uses these event counts to estimate prognostic effects for the model used to sample subgroup levels (see 
 `vignette("estimates", package = "retrogroup")`).
 However, these counts are not always published in the literature.
-This appendix vignette defines a method for approximating them using two-sided confidence intervals of the subgroup level hazard ratios, implemented in the `group_data_events()` function.
+This appendix vignette defines a method for approximating them using two-sided confidence intervals of the subgroup-level hazard ratios, implemented in the `group_data_events()` function.
 Notation follows `vignette("framing", package = "retrogroup")`.
 
 The method takes the following as input:
 
-1. $\beta_k$, the log hazard ratio of subgroup level $k$ ($k = 1, \ldots, K$).
-2. $(b_k^-, b_k^+)$, a two-sided confidence interval for the hazard ratio $\exp(\beta_k)$, for each subgroup level $k = 1, \ldots, K$.
-3. The confidence level $1 - \alpha$ of the two-sided confidence interval above.
-4. The treatment assignments $z_i$ for each patient $i = 1, \ldots, n$.
-5. The event indicator $d_i$ for each patient $i = 1, \ldots, n$.
-6. The subgroup sample sizes $n_1, \ldots, n_K$.
+1. $(b_k^-, b_k^+)$, a two-sided confidence interval for the hazard ratio $\exp(\beta_k)$, for each subgroup level $k = 1, \ldots, K$.
+2. The confidence level $1 - \alpha$ of the two-sided confidence interval above.
+3. The treatment assignments $z_i$ for each patient $i = 1, \ldots, n$.
+4. The event indicator $d_i$ for each patient $i = 1, \ldots, n$.
+5. The subgroup sample sizes $n_1, \ldots, n_K$.
 
 
 Because $(b_k^-, b_k^+)$ is a $1 - \alpha$ confidence interval for $\exp(\beta_k)$, the interval $(\log(b_k^-), \log(b_k^+))$ is a $1 - \alpha$ confidence interval for $\beta_k$.
-We assume $(b_k^-, b_k^+)$ is a Wald confidence interval and thus $(\log(b_k^-), \log(b_k^+))$ is symmetric on the log scale, as is standard for hazard ratios from a Cox model.
+We assume $(b_k^-, b_k^+)$ is a Wald confidence interval computed on the log scale and thus $(\log(b_k^-), \log(b_k^+))$ is symmetric about $\beta_k$, as is standard for hazard ratios from a Cox model.
 In terms of the standard error $\sigma_k$ of $\beta_k$:
 
 $$
@@ -75,10 +74,10 @@ e_k &\approx \frac{1}{\bar{z} (1 - \bar{z})} \frac{4c^2}{\left ( \log(b_k^+) - \
 \end{aligned}
 $$
 
-The result is approximate for three reasons.
-First, the variance approximation is most accurate when $\beta_k$ is close to 0 and degrades for strong treatment effects.
-Second, the treatment allocation within level $k$ may differ from the overall proportion $\bar{z}$, especially in small subgroups, if randomization is not stratified within subgroup.
-Third, publications round hazard ratios and confidence bounds, usually to two decimal places, which can change $e_k$ noticeably when the confidence interval is narrow.
+The result is approximate for at least two reasons.
+First, the treatment allocation within level $k$ may differ from the overall proportion $\bar{z}$, especially in small subgroups, if randomization is not stratified within subgroup.
+Second, publications round confidence bounds, usually to two decimal places, which can change $e_k$ noticeably when the confidence interval is narrow.
+There may be other reasons not listed here, and some may cause stronger deviations.
 
 These approximate event counts are generally not integers, they do not necessarily sum to the total number of events in the patient-level data, and they may exceed the subgroup sample sizes.
 So `retrogroup` reconciles them deterministically, separately for each subgroup variable.
