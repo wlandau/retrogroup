@@ -20,10 +20,15 @@ articles:
   - model
   - sampling
   - optimization
-- title: Benchmarks
+- title: Verification
   contents:
   - benchmarks_sampling
   - benchmarks_optimization
+  - prognostic
+- title: Appendix
+  contents:
+  - events
+  - estimates
 reference:
   - title: Example
     contents:
@@ -31,6 +36,7 @@ reference:
     - group_example_summary
   - title: Data
     contents:
+    - group_data_events
     - group_data_patient
     - group_data_summary
   - title: Sampling

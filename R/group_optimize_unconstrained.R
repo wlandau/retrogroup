@@ -2,37 +2,50 @@
 #' @export
 #' @family optimization
 #' @description Refine sampled subgroup levels so that the subgroup
-#'   statistics observed in the data match the published subgroup
+#'   statistics observed in the data match the assumed subgroup
 #'   statistics in `summary`. Patient counts are not preserved.
 #' @details `group_optimize_unconstrained()` implements the
 #'   "Optimization for unconstrained sampling" section of
 #'   `vignette("optimization", package = "retrogroup")`, separately for each
-#'   subgroup variable. The loss \eqn{\Delta(x)} is the squared Euclidean
-#'   distance between the observed and published log hazard ratios, plus
-#'   the squared distance between the observed and published standard
-#'   errors for the subgroup levels whose `standard_error` in `summary`
-#'   is not `NA`. The observed statistics come from a Cox proportional
-#'   hazards model of each subgroup level with treatment as the only
+#'   subgroup variable. The loss \eqn{\Delta} is the Euclidean
+#'   distance between the observed and assumed hazard ratios of the levels
+#'   of the subgroup variable, as defined in the "Loss function" section of
+#'   that vignette. The loss does not steer the number of patients or the
+#'   number of events in each level. The observed hazard ratios come from a Cox proportional hazards
+#'   model of each subgroup level with treatment as the only
 #'   covariate, as in [survival::coxph()]. If the model cannot be fit for
 #'   some subgroup level, for example because the level is empty or one of
 #'   its arms has no events, the loss is infinite.
 #'
-#'   Each iteration draws a patient \eqn{i} uniformly at random and moves
-#'   that patient to the subgroup level \eqn{k} that minimizes
-#'   \eqn{\Delta(x^{(i \to k)})}. The patient stays put if the current
-#'   level ties for the minimum, so the loss never increases. The search
+#'   Each iteration takes a flip step with probability 1/2 and a swap step
+#'   otherwise, as defined in the "Moves" section of the vignette. If no
+#'   swap is possible, the iteration takes a flip step instead. A flip step
+#'   draws a patient \eqn{i} uniformly at random and moves that patient to
+#'   the subgroup level \eqn{k} that minimizes \eqn{\Delta^{(i \to k)}},
+#'   or leaves the patient in place if the current level ties for the
+#'   minimum. A swap step draws a pair of patients \eqn{(i, j)} uniformly
+#'   at random from the pairs with \eqn{x_i \ne x_j} and exchanges their
+#'   subgroup levels if the exchange reduces the loss. Neither step ever
+#'   increases the loss. The search
 #'   for each subgroup variable stops when the loss falls below `tolerance`
-#'   or after `iterations` iterations, whichever comes first. If the loss
-#'   of any subgroup variable is still at least `tolerance` after
-#'   `iterations` iterations, `group_optimize_unconstrained()` throws a
-#'   warning of class `"retrogroup_warning"` that lists those subgroup
-#'   variables and their final losses.
+#'   or after `iterations` iterations,
+#'   whichever comes first. If the loss of any subgroup variable is still
+#'   at least `tolerance` after `iterations` iterations,
+#'   `group_optimize_unconstrained()` throws a warning of class
+#'   `"retrogroup_warning"` that lists those subgroup variables and their
+#'   final losses.
 #'
 #'   The search is greedy, so it may settle in a local minimum. The number
-#'   of patients in each subgroup level is not guaranteed to equal the
-#'   published number of patients in `summary`. Use
+#'   of patients and the number of events in each subgroup level are not
+#'   guaranteed to equal the assumed counts in `summary`. Use
 #'   [group_optimize_constrained()] on the output of
-#'   [group_sample_constrained()] to preserve the published counts.
+#'   [group_sample_constrained()] to preserve the assumed number of
+#'   patients.
+#'
+#'   `vignette("prognostic", package = "retrogroup")` examines the
+#'   prognostic information of reconstructed subgroups. The statistician
+#'   who uses the optimized data in an analysis, for example for covariate
+#'   adjustment, is responsible for the consequences.
 #'
 #'   In addition to the requirements of [group_analysis_probability()], `patient`
 #'   must have one column per subgroup variable in `summary`, named after
@@ -49,13 +62,21 @@
 #'   levels whose levels are those of the subgroup variable in
 #'   `summary$level`, in the same order. All other columns are unchanged.
 #' @inheritParams group_analysis_probability
-#' @param iterations Non-negative whole number, the maximum number of
-#'   iterations for each subgroup variable. Each iteration draws one
-#'   patient and fits one Cox model per subgroup level.
-#' @param tolerance Non-negative number. The search for each subgroup
-#'   variable stops when the loss \eqn{\Delta(x)} falls below `tolerance`.
-#'   The loss is a sum of squares, so the default of `1e-6` stops when the
-#'   observed and published statistics agree to roughly `1e-3`.
+#' @param iterations Non-negative integer, the maximum number of
+#'   iterations for each subgroup variable. A flip step fits one Cox model
+#'   per subgroup level, and a swap step fits two Cox models.
+#' @param tolerance Non-negative number on the linear (natural) scale of
+#'   the hazard ratio, not the log scale. The search for each subgroup
+#'   variable stops when the loss \eqn{\Delta} falls below `tolerance`.
+#'   Because \eqn{\Delta} is the Euclidean distance between the observed
+#'   and assumed hazard ratios themselves, a loss below `tolerance`
+#'   guarantees that the observed hazard ratio of every subgroup level is
+#'   within `tolerance` of its assumed value.
+#'   The default of `1e-3` is much finer than the two decimal places
+#'   hazard ratios are usually published with. However, a small
+#'   `tolerance` may be unreachable, in which case the search runs for all
+#'   `iterations`. Larger values such as `1e-2` give faster but coarser
+#'   fits.
 #' @examples
 #'   patient <- group_data_patient(
 #'     group_example_patient(),
@@ -69,8 +90,8 @@
 #'     variable = "variable",
 #'     level = "level",
 #'     patients = "patients",
-#'     log_hazard_ratio = "log_hazard_ratio",
-#'     standard_error = "standard_error"
+#'     events = "events",
+#'     hazard_ratio = "hazard_ratio"
 #'   )
 #'   summary <- summary[summary$variable == "age", ]
 #'   set.seed(0)
@@ -78,7 +99,7 @@
 #'   optimized <- group_optimize_unconstrained(
 #'     sample,
 #'     summary,
-#'     tolerance = 1e-4,
+#'     tolerance = 1e-2,
 #'     iterations = 100L
 #'   )
 #'   summary
@@ -87,8 +108,8 @@
 group_optimize_unconstrained <- function(
   patient,
   summary,
-  iterations = 1000L,
-  tolerance = 1e-6
+  iterations = 10000L,
+  tolerance = 1e-3
 ) {
   assert_optimize_arguments(patient, summary, iterations, tolerance)
   out <- tibble::as_tibble(patient)
@@ -103,8 +124,7 @@ group_optimize_unconstrained <- function(
       z = patient$treatment,
       t = patient$time,
       d = patient$event,
-      beta = summary$log_hazard_ratio[rows],
-      sigma = summary$standard_error[rows],
+      hazard_ratio = summary$hazard_ratio[rows],
       iterations = iterations,
       tolerance = tolerance
     )
@@ -120,17 +140,16 @@ group_optimize_unconstrained <- function(
 #' @return A list with elements:
 #'   * `x`: integer vector with one element per patient, the index of the
 #'     optimized subgroup level of each patient.
-#'   * `loss`: numeric scalar, the final loss \eqn{\Delta(x)}.
+#'   * `loss`: numeric scalar, the final loss \eqn{\Delta}.
 #' @param x Integer vector with one element per patient: the index of
 #'   the starting subgroup level \eqn{x_i} of each patient.
 #' @param z Integer vector, treatment indicator of each patient.
 #' @param t Numeric vector, time of each patient.
 #' @param d Integer vector, event indicator of each patient.
-#' @param beta Numeric vector, published log hazard ratio of each level.
-#' @param sigma Numeric vector, published standard error of each level,
-#'   with `NA` where unavailable.
+#' @param hazard_ratio Numeric vector, assumed hazard ratio of each level.
 #' @param iterations Maximum number of iterations.
-#' @param tolerance Loss tolerance.
+#' @param tolerance Loss tolerance on the linear scale of the hazard
+#'   ratios.
 #' @examples
 #'   patient <- group_data_patient(
 #'     group_example_patient(),
@@ -147,10 +166,9 @@ group_optimize_unconstrained <- function(
 #'     z = patient$treatment,
 #'     t = patient$time,
 #'     d = patient$event,
-#'     beta = sex$log_hazard_ratio,
-#'     sigma = sex$standard_error,
+#'     hazard_ratio = sex$hazard_ratio,
 #'     iterations = 20,
-#'     tolerance = 1e-6
+#'     tolerance = 1e-3
 #'   )
 #'   table(out$x)
 #'   out$loss
@@ -159,63 +177,28 @@ optimize_unconstrained_variable <- function(
   z,
   t,
   d,
-  beta,
-  sigma,
+  hazard_ratio,
   iterations,
   tolerance
 ) {
-  n <- length(x)
-  K <- length(beta)
-  # Loss term of subgroup level k if its patients are the ones in members.
-  loss_term <- function(members, k) {
-    fit <- analysis_fit(z[members], t[members], d[members])
-    optimize_loss_term(fit, beta[k], sigma[k])
-  }
-  # Loss terms of x, one per subgroup level, and the loss Delta(x).
-  terms <- optimize_loss_terms(x, z, t, d, beta, sigma)
-  loss <- sum(terms)
+  problem <- optimize_problem(z, t, d, hazard_ratio)
+  # Loss terms of x, one per subgroup level, and the loss Delta.
+  terms <- optimize_loss_terms(x, problem)
+  loss <- sqrt(sum(terms))
   iteration <- 0L
   while (iteration < iterations && !(loss < tolerance)) {
     iteration <- iteration + 1L
-    # Step 1: draw a patient i uniformly at random from 1, ..., n.
-    i <- sample.int(n, 1L)
-    x_i <- x[i]
-    # Step 2: compute the counterfactual loss Delta(x^(i -> k)) for every
-    # subgroup level k = 1, ..., K. A flip from level x_i to level k changes
-    # the patients in those two levels only, so every other loss term
-    # carries over from x. Column k of counterfactual_terms holds the loss
-    # terms of x^(i -> k), and column x_i holds those of x itself.
-    # Each iteration needs K model fits: one for level x_i without
-    # patient i, and one for each other level k with patient i.
-    members <- x == x_i
-    members[i] <- FALSE
-    term_without_i <- loss_term(members, x_i)
-    counterfactual_terms <- vapply(
-      seq_len(K),
-      \(k) {
-        if (k == x_i) {
-          return(terms)
-        }
-        members <- x == k
-        members[i] <- TRUE
-        flipped <- terms
-        flipped[x_i] <- term_without_i
-        flipped[k] <- loss_term(members, k)
-        flipped
-      },
-      numeric(K)
-    )
-    counterfactual_loss <- colSums(counterfactual_terms)
-    # Step 3: update x <- x^(i -> k_star), where k_star minimizes the
-    # counterfactual loss. The candidates include x^(i -> x_i) = x, so the
-    # loss never increases. If the current level x_i ties for the minimum,
-    # the patient stays put.
-    k_star <- which.min(counterfactual_loss)
-    if (counterfactual_loss[k_star] < loss) {
-      x[i] <- k_star
-      terms <- counterfactual_terms[, k_star]
-      loss <- counterfactual_loss[k_star]
+    # Take a flip step with probability 1/2 and a swap step otherwise.
+    # If no swap is possible, take a flip step instead.
+    swap <- stats::runif(1L) < 0.5 && optimize_swap_possible(x)
+    move <- if (swap) {
+      optimize_swap(x, terms, loss, problem)
+    } else {
+      optimize_flip(x, terms, loss, problem)
     }
+    x[move$index] <- move$level
+    terms <- move$terms
+    loss <- move$loss
   }
   list(x = x, loss = unname(loss))
 }

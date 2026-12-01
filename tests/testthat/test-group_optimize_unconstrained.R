@@ -38,24 +38,6 @@ test_that("group_optimize_unconstrained() reduces the loss", {
   }
 })
 
-test_that("group_optimize_unconstrained() reduces the loss without SEs", {
-  data <- probability_example()
-  summary <- data$summary
-  summary$standard_error <- NA_real_
-  set.seed(0)
-  sample <- group_sample_unconstrained(data$patient, summary)
-  x <- suppressWarnings(group_optimize_unconstrained(
-    sample,
-    summary,
-    iterations = 50L
-  ))
-  for (variable in unique(summary$variable)) {
-    before <- optimize_loss_reference(sample, summary, variable)
-    after <- optimize_loss_reference(x, summary, variable)
-    expect_lt(after, before)
-  }
-})
-
 test_that("group_optimize_unconstrained() stops early", {
   data <- probability_example()
   set.seed(0)
@@ -114,14 +96,35 @@ test_that("group_optimize_unconstrained() handles factor levels in patient", {
   expect_identical(x, y)
 })
 
-test_that("optimize_loss_term() uses the SE only if available", {
-  fit <- c(0.5, 0.2)
-  expect_equal(retrogroup:::optimize_loss_term(fit, 0.1, NA_real_), 0.16)
-  expect_equal(retrogroup:::optimize_loss_term(fit, 0.1, 0.3), 0.17)
-  expect_identical(
-    retrogroup:::optimize_loss_term(c(NA_real_, NA_real_), 0.1, 0.3),
-    Inf
-  )
+test_that("optimize_loss_term() is the squared hazard ratio error", {
+  term <- retrogroup:::optimize_loss_term
+  expect_equal(term(log(1.5), 1.2), 0.09)
+  expect_equal(term(log(1.2), 1.2), 0)
+  expect_equal(term(0, 1), 0)
+  expect_identical(term(NA_real_, 1.2), Inf)
+})
+
+test_that("optimize_loss_terms() matches the reference loss", {
+  data <- probability_example()
+  summary <- data$summary
+  set.seed(0)
+  sample <- group_sample_unconstrained(data$patient, summary)
+  for (variable in unique(summary$variable)) {
+    rows <- summary$variable == variable
+    terms <- retrogroup:::optimize_loss_terms(
+      x = match(as.character(sample[[variable]]), summary$level[rows]),
+      problem = retrogroup:::optimize_problem(
+        z = sample$treatment,
+        t = sample$time,
+        d = sample$event,
+        hazard_ratio = summary$hazard_ratio[rows]
+      )
+    )
+    expect_equal(
+      sqrt(sum(terms)),
+      optimize_loss_reference(sample, summary, variable)
+    )
+  }
 })
 
 test_that("optimize_unconstrained_variable() never increases the loss", {
@@ -129,14 +132,16 @@ test_that("optimize_unconstrained_variable() never increases the loss", {
   patient <- data$patient
   set.seed(0)
   index <- sample(1:2, nrow(patient), replace = TRUE)
-  beta <- c(-0.5, 0.3)
-  sigma <- c(NA_real_, NA_real_)
-  args <- list(z = patient$treatment, t = patient$time, d = patient$event)
+  hazard_ratio <- exp(c(-0.5, 0.3))
+  args <- list(
+    z = patient$treatment,
+    t = patient$time,
+    d = patient$event,
+    hazard_ratio = hazard_ratio
+  )
+  problem <- do.call(retrogroup:::optimize_problem, args)
   loss <- function(index) {
-    sum(do.call(
-      retrogroup:::optimize_loss_terms,
-      c(list(x = index), args, list(beta = beta, sigma = sigma))
-    ))
+    sqrt(sum(retrogroup:::optimize_loss_terms(index, problem)))
   }
   before <- loss(index)
   for (iterations in c(1L, 5L, 20L)) {
@@ -145,7 +150,6 @@ test_that("optimize_unconstrained_variable() never increases the loss", {
       c(
         list(x = index),
         args,
-        list(beta = beta, sigma = sigma),
         list(iterations = iterations, tolerance = 0)
       )
     )
@@ -155,13 +159,73 @@ test_that("optimize_unconstrained_variable() never increases the loss", {
   }
 })
 
+test_that("optimize_unconstrained_variable() takes both flips and swaps", {
+  data <- probability_example()
+  patient <- data$patient
+  summary <- data$summary[data$summary$variable == "node4", ]
+  set.seed(0)
+  y <- as.integer(group_sample_unconstrained(patient, summary)$node4)
+  changes <- integer(0L)
+  for (iteration in seq_len(60L)) {
+    result <- retrogroup:::optimize_unconstrained_variable(
+      x = y,
+      z = patient$treatment,
+      t = patient$time,
+      d = patient$event,
+      hazard_ratio = summary$hazard_ratio,
+      iterations = 1L,
+      tolerance = 0
+    )
+    changed <- which(result$x != y)
+    expect_true(length(changed) %in% c(0L, 1L, 2L))
+    if (length(changed) == 2L) {
+      expect_identical(tabulate(result$x, 2L), tabulate(y, 2L))
+    }
+    changes <- c(changes, length(changed))
+    y <- result$x
+  }
+  expect_true(1L %in% changes)
+  expect_true(2L %in% changes)
+})
+
+test_that("optimize_unconstrained_variable() flips when no swap is possible", {
+  data <- probability_small()
+  patient <- data$patient
+  x <- rep(1L, nrow(patient))
+  set.seed(0)
+  result <- retrogroup:::optimize_unconstrained_variable(
+    x = x,
+    z = patient$treatment,
+    t = patient$time,
+    d = patient$event,
+    hazard_ratio = 1,
+    iterations = 10L,
+    tolerance = 0
+  )
+  expect_identical(result$x, x)
+  expect_true(is.finite(result$loss))
+})
+
+test_that("group_optimize_unconstrained() reaches the default tolerance", {
+  data <- probability_example()
+  summary <- data$summary[data$summary$variable == "node4", ]
+  for (seed in seq_len(3L)) {
+    set.seed(seed)
+    sample <- group_sample_unconstrained(data$patient, summary)
+    expect_no_warning(
+      optimized <- group_optimize_unconstrained(sample, summary)
+    )
+    expect_lt(optimize_loss_reference(optimized, summary, "node4"), 1e-3)
+  }
+})
+
 test_that("group_optimize_unconstrained() warns if tolerance is not reached", {
   data <- probability_example()
   set.seed(0)
   sample <- group_sample_unconstrained(data$patient, data$summary)
   expect_warning(
     group_optimize_unconstrained(sample, data$summary, iterations = 2L),
-    "did not fall below tolerance = 1e-06 within iterations = 2 for 3",
+    "did not fall below tolerance = 0.001 within iterations = 2 for 3",
     class = "retrogroup_warning"
   )
   warning <- tryCatch(
@@ -209,9 +273,31 @@ test_that("warn_optimize_tolerance() only lists unconverged variables", {
   expect_match(message, "\"age\" = ", fixed = TRUE)
   expect_match(message, "\"node4\" = ", fixed = TRUE)
   expect_false(grepl("\"sex\"", message, fixed = TRUE))
+  expect_match(message, "hazard ratios on the linear scale", fixed = TRUE)
+  expect_false(grepl("event fraction", message, fixed = TRUE))
   expect_no_warning(
     retrogroup:::warn_optimize_tolerance(c(age = 1e-8), 10L, 1e-6)
   )
+})
+
+test_that("both optimizers default to tolerance = 1e-3", {
+  expect_identical(formals(group_optimize_unconstrained)$tolerance, 1e-3)
+  expect_identical(formals(group_optimize_constrained)$tolerance, 1e-3)
+})
+
+test_that("a loss below tolerance bounds every hazard ratio error", {
+  set.seed(0)
+  for (rep in seq_len(100L)) {
+    observed <- exp(rnorm(4L, sd = 0.5))
+    assumed <- exp(rnorm(4L, sd = 0.5))
+    terms <- vapply(
+      seq_along(observed),
+      \(k) retrogroup:::optimize_loss_term(log(observed[k]), assumed[k]),
+      numeric(1L)
+    )
+    loss <- sqrt(sum(terms))
+    expect_true(all(abs(observed - assumed) <= loss))
+  }
 })
 
 test_that("group_optimize_unconstrained() validates its arguments", {

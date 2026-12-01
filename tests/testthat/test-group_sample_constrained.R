@@ -73,6 +73,25 @@ test_that("sample_constrained_variable() preserves counts", {
   }
 })
 
+test_that("sample_constrained_variable() never gets stuck", {
+  # Random configurations with probabilities that push every patient
+  # toward the level with the fewest slots.
+  set.seed(0)
+  for (rep in seq_len(500L)) {
+    K <- sample(2:5, 1L)
+    n <- sample.int(8L, K, replace = TRUE)
+    N <- sum(n)
+    epsilon <- 1e-7
+    p <- matrix(epsilon, N, K)
+    p[, which.min(n)] <- 1
+    p <- p / rowSums(p)
+    index <- retrogroup:::sample_constrained_variable(p, n)
+    expect_false(anyNA(index))
+    expect_true(all(index %in% seq_len(K)))
+    expect_identical(tabulate(index, nbins = K), n)
+  }
+})
+
 test_that("sample_constrained_variable() handles extreme probabilities", {
   set.seed(0)
   epsilon <- 1e-7

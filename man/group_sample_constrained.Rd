@@ -25,7 +25,7 @@ subgroup variable in \code{summary$level}, in the same order.
 Sample a level of each subgroup variable for each patient
 from the posterior probabilities estimated by \code{\link[=group_analysis_probability]{group_analysis_probability()}},
 such that the number of patients in each subgroup level equals the
-published number of patients in \code{summary}.
+assumed number of patients in \code{summary}.
 }
 \details{
 \code{group_sample_constrained()} implements the
@@ -34,18 +34,27 @@ published number of patients in \code{summary}.
 variable, it iterates through a random permutation of patients and
 draws the level of each patient from a categorical distribution with
 probabilities proportional to the \eqn{p_{ik}} from
-\code{\link[=group_analysis_probability]{group_analysis_probability()}}, restricted to the subgroup levels that have
-not yet reached their published counts. All the requirements of
+\code{\link[=group_analysis_probability]{group_analysis_probability()}}, restricted to the subgroup levels that
+have not yet reached their assumed counts. All the requirements of
 \code{\link[=group_analysis_probability]{group_analysis_probability()}} on \code{patient} and \code{summary} apply. In addition,
 no subgroup variable in \code{summary} may have the same name as a column
 of \code{patient}.
 
 The sampled number of patients in each subgroup level always equals
-the published number of patients in \code{summary}. However, the result
-is only an approximate draw from independent categorical
+\code{summary$patients}. However, the result is only an approximate draw from independent categorical
 distributions conditional on those counts. Use
 \code{\link[=group_sample_unconstrained]{group_sample_unconstrained()}} for independent draws without the
 count constraint.
+
+The sampled number of events in each subgroup level is not guaranteed
+to equal \code{summary$events}. The event counts enter only through the
+estimated prognostic effects of \code{\link[=group_analysis_probability]{group_analysis_probability()}}, and
+the loss functions of \code{\link[=group_optimize_constrained]{group_optimize_constrained()}} and
+\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} target hazard ratios only.
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups.
+The statistician who uses the sampled data in an analysis is
+responsible for the consequences.
 
 Sampling uses R's random number generator. Call \code{\link[=set.seed]{set.seed()}}
 beforehand for reproducible results.
@@ -63,8 +72,8 @@ beforehand for reproducible results.
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   set.seed(0)
   sample <- group_sample_constrained(patient, summary)

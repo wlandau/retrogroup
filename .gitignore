@@ -12,3 +12,12 @@ README.html
 inst/app/about.html
 docs
 inst/doc
+
+/.quarto/
+**/*.quarto_ipynb
+profiling/src/*.o
+src/*.so
+src/*.o
+src/*.dll
+src/*.gcda
+src/*.gcno

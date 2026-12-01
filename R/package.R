@@ -1,5 +1,5 @@
 #' @importFrom rlang abort warn
-#' @importFrom stats coef vcov
-#' @importFrom survival coxph coxph.control coxph.fit Surv
+#' @importFrom survival coxph
 #' @importFrom tibble tibble
+#' @useDynLib retrogroup, .registration = TRUE
 NULL

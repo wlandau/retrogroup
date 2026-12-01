@@ -1,0 +1,478 @@
+---
+title: "Prognostic benchmarks"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Prognostic benchmarks}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "prognostic_figures/",
+  fig.width = 7,
+  fig.height = 4,
+  dpi = 150
+)
+
+# Chunks with fold = TRUE are collapsed until the reader clicks "Show code".
+knitr::knit_hooks$set(fold = function(before, ...) {
+  if (before) {
+    "<details><summary>Show code</summary>\n\n"
+  } else {
+    "\n\n</details>\n\n"
+  }
+})
+
+commit <- packageDescription("retrogroup")$GithubSHA1
+if (is.null(commit) || !nzchar(commit)) {
+  stop(
+    "retrogroup was not installed from GitHub, so the git commit hash ",
+    "of the code under test is unknown. Commit and push your changes, ",
+    "then install with pak::pak(\"wlandau/retrogroup\") ",
+    "before rendering this vignette.",
+    call. = FALSE
+  )
+}
+```
+
+<style>
+/* Fit figures to the text column of rmarkdown::html_vignette. */
+img {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: auto;
+  margin-left: 0;
+  margin-right: 0;
+}
+</style>
+
+```{r setup}
+library(retrogroup)
+library(ggplot2)
+```
+
+```{r settings, fold = TRUE}
+reps <- 1000L               # Replications per method. Full scale: 1000L.
+iterations <- 10000L        # Maximum iterations per subgroup variable. Full scale: 10000L.
+tolerance <- 2e-3           # Stop when the loss falls below this value. Full scale: 2e-3.
+simulated_datasets <- 50L   # Simulated datasets. Full scale: 50L.
+simulated_patients <- 600L  # Patients per simulated dataset. Full scale: 600L.
+simulated_reps <- 20L       # Replications per simulated dataset and method. Full scale: 20L.
+```
+
+Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("retrogroup"))` at commit [`r substr(commit, 1L, 7L)`](https://github.com/wlandau/retrogroup/commit/`r commit`).
+
+## Purpose
+
+`vignette("estimates", package = "retrogroup")` estimates a prognostic effect for each subgroup level from the assumed event counts, and `vignette("sampling", package = "retrogroup")` samples subgroups from the model in `vignette("model", package = "retrogroup")`, which includes these effects.
+So the prognostic hazard ratios of sampled datasets should move away from 1 toward those of the true subgroups.
+The loss function in `vignette("optimization", package = "retrogroup")` targets hazard ratios only, so we make no prediction about optimized datasets.
+This vignette checks by simulation how well sampled and optimized datasets recover the prognostic hazard ratios of the true subgroups.
+
+## Method
+
+### Model
+
+For each subgroup variable, we fit the Cox model
+
+```r
+survival::coxph(Surv(time, event) ~ treatment * level, ties = "efron")
+```
+
+where `level` is the subgroup variable, and its reference level is the first level in the summary statistics.
+The prognostic hazard ratio of a non-reference level is the exponential of its main effect coefficient: the hazard of that level relative to the reference level in the control arm.
+
+### Design
+
+Each example is a real or simulated randomized trial whose true subgroups are known.
+We fit the model to the true subgroups once to get the true prognostic hazard ratios.
+Each replication of each method then does the following:
+
+1. **Hide the subgroups.** Keep only the patient-level survival data and the summary statistics.
+2. **Sampling.** Draw a sampled dataset with the method's sampler.
+3. **Optimization.** Optimize the sampled dataset toward the summary statistics with the method's optimizer, and record the elapsed time and whether the optimizer warned.
+4. **Comparison.** Fit the model to the sampled dataset and to the optimized dataset, and subtract the true prognostic hazard ratios.
+
+We run three examples:
+
+1. **Colon cancer example.** The patients of `group_example_patient()` and the summary statistics of `group_example_summary()`, with true subgroups from `survival::colon`.
+2. **Primary biliary cholangitis example.** The 312 randomized participants in the Mayo Clinic trial of D-penicillamine versus placebo (`survival::pbc`), with death as the event and transplant as censoring.
+   The subgroups are hepatomegaly, spiders, edema, and histologic stage 4, each with levels "no" and "yes", and the summary statistics come from `group_analysis_summary()` on the true subgroups.
+   **This example is a stress test.**
+   All four subgroups are markers of advanced liver disease, and their prognostic hazard ratios are more extreme than those of most subgroups in published forest plots.
+3. **Simulated example.** Datasets of `r simulated_patients` patients each, with 1:1 randomization and one subgroup variable of three levels.
+   The levels have prevalences $(0.3, 0.3, 0.4)$, prognostic hazard ratios $(1, 1.5, 2)$ relative to the first level, and treatment hazard ratios $(0.5, 0.7, 0.9)$.
+   Event times are exponential with rate 0.1 in the control arm of the first level, and censoring times are uniform on $(0, 20)$.
+   The prognostic and treatment effects are both non-trivial but moderate, and the data-generating model agrees with the model in `vignette("model", package = "retrogroup")`.
+
+We test two methods:
+
+1. **Unconstrained.** `group_sample_unconstrained()` and `group_optimize_unconstrained()`.
+2. **Constrained.** `group_sample_constrained()` and `group_optimize_constrained()`.
+
+Every optimization uses tolerance = `r format(tolerance)` and at most `r format(iterations)` iterations per subgroup variable.
+
+### Reporting
+
+For each real-data example, a table shows the true prognostic hazard ratios with 95% Wald confidence intervals.
+For every example, a figure shows histograms of the prognostic hazard ratio of each sampled or optimized dataset minus the true one, with one panel per subgroup level, method, and stage (sampled or optimized).
+A histogram centered on zero means the reconstructed subgroups recover the true prognostic hazard ratio on average, and its width shows how much a single reconstructed dataset varies around the truth.
+A table shows the fraction of optimization runs that warned, and another figure shows histograms of the elapsed time of each optimization run.
+
+```{r benchmarks, fold = TRUE, code = readLines("benchmarks.R")}
+```
+
+```{r helpers, fold = TRUE}
+# Prognostic hazard ratios of one subgroup variable: the exponentials of
+# the main effect coefficients of the subgroup in the Cox model
+# Surv(time, event) ~ treatment * level, with 95% Wald confidence
+# intervals. levels are the levels of the subgroup variable, and the first
+# is the reference. Returns one row per non-reference level, with NA if
+# the model cannot be fit.
+prognostic_fit <- function(data, variable, levels) {
+  data$level <- factor(as.character(data[[variable]]), levels = levels)
+  names <- paste0("level", levels[-1L])
+  bounds <- tryCatch(
+    {
+      fit <- survival::coxph(
+        survival::Surv(time, event) ~ treatment * level,
+        data = data,
+        ties = "efron"
+      )
+      cbind(stats::coef(fit), stats::confint(fit))[names, , drop = FALSE]
+    },
+    error = \(error) matrix(NA_real_, length(names), 3L),
+    warning = \(warning) matrix(NA_real_, length(names), 3L)
+  )
+  data.frame(
+    subgroup = paste0(variable, ": ", levels[-1L], " vs ", levels[1L]),
+    estimate = exp(bounds[, 1L]),
+    lower = exp(bounds[, 2L]),
+    upper = exp(bounds[, 3L])
+  )
+}
+
+# Prognostic hazard ratios of every subgroup variable in summary.
+prognostic_table <- function(data, summary) {
+  variables <- unique(summary$variable)
+  rows <- lapply(variables, \(variable) {
+    levels <- summary$level[summary$variable == variable]
+    prognostic_fit(data, variable, levels)
+  })
+  do.call(rbind, rows)
+}
+
+# Pair the prognostic hazard ratios of a dataset with the true ones.
+compare_prognostic <- function(data, stage, example) {
+  estimates <- prognostic_table(data, example$summary)
+  data.frame(
+    stage = stage,
+    subgroup = example$truth$subgroup,
+    target = example$truth$estimate,
+    estimate = estimates$estimate[
+      match(example$truth$subgroup, estimates$subgroup)
+    ]
+  )
+}
+
+# One replication of one method, following steps 1 to 4 of the Design
+# section. Returns estimates (one row per stage and subgroup level) and
+# runs (one row).
+replication <- function(method, example) {
+  sampled <- method$sample(example$patient, example$summary)
+  run <- optimize_once(
+    method$optimize,
+    sampled,
+    example$summary,
+    iterations,
+    tolerance
+  )
+  list(
+    estimates = rbind(
+      compare_prognostic(sampled, "Sampled", example),
+      compare_prognostic(run$optimized, "Optimized", example)
+    ),
+    runs = data.frame(seconds = run$seconds, warned = run$warned)
+  )
+}
+
+show_truth <- function(truth) {
+  knitr::kable(
+    data.frame(
+      Subgroup = truth$subgroup,
+      `Prognostic HR (95% CI)` = paste0(
+        format_number(truth$estimate),
+        " (", format_number(truth$lower), ", ",
+        format_number(truth$upper), ")"
+      ),
+      check.names = FALSE
+    ),
+    align = c("l", "r"),
+    row.names = FALSE
+  )
+}
+```
+
+## Colon cancer example
+
+The true subgroups come from `survival::colon`, with the same patients and the same subgroup definitions as `group_example_patient()` and `group_example_summary()`.
+
+```{r colon}
+data <- survival::colon
+data <- data[data$etype == 2 & data$rx %in% c("Obs", "Lev+5FU"), ]
+colon <- example_colon()
+patient <- colon$patient
+summary <- colon$summary
+true_subgroups <- patient
+true_subgroups$age <- factor(
+  ifelse(data$age < 60, "under 60", "60 or over"),
+  levels = c("under 60", "60 or over")
+)
+true_subgroups$node4 <- factor(
+  ifelse(data$node4 == 1, "yes", "no"),
+  levels = c("no", "yes")
+)
+true_subgroups$sex <- factor(
+  ifelse(data$sex == 1, "male", "female"),
+  levels = c("female", "male")
+)
+# The true subgroups must reproduce the summary statistics exactly.
+true_statistics <- group_analysis_summary(true_subgroups, unique(summary$variable))
+stopifnot(
+  identical(true_statistics$patients, summary$patients),
+  all(true_statistics$events == summary$events)
+)
+colon$truth <- prognostic_table(true_subgroups, summary)
+```
+
+The true prognostic hazard ratios are:
+
+```{r, echo = FALSE}
+show_truth(colon$truth)
+```
+
+We run `r reps` replications of each method.
+
+```{r colon-benchmark}
+set.seed(1)
+colon_results <- run_benchmark(
+  benchmark_methods(),
+  reps = reps,
+  replication = \(method) replication(method, colon)
+)
+```
+
+### Estimates
+
+```{r, echo = FALSE, results = "asis"}
+failed <- sum(is.na(colon_results$estimates$estimate))
+if (failed > 0L) {
+  cat(
+    "The model could not be fit in", failed,
+    "combinations of replicate dataset and subgroup level,",
+    "which are excluded from the figure.\n"
+  )
+}
+```
+
+```{r colon-plot, echo = FALSE, fig.height = 5, fig.width = 9, fig.alt = "Grid of histograms with one row per non-reference colon subgroup level and one column per method and stage. Each histogram shows the prognostic hazard ratio of each replicate dataset minus the true one, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Colon cancer example: prognostic hazard ratio of each subgroup level, replicate minus truth, for the sampled and optimized datasets of each method. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(
+  colon_results$estimates,
+  columns = c("method", "stage"),
+  xlab = "Prognostic hazard ratio: replicate minus truth"
+)
+```
+
+### Time and convergence
+
+```{r, echo = FALSE}
+table_convergence(colon_results$runs)
+```
+
+```{r colon-runs-plot, echo = FALSE, fig.alt = "Histograms of the elapsed seconds per optimization run on a log scale, one panel per method. Bars are stacked by whether the run converged or warned that the loss did not fall below the tolerance.", fig.cap = "Colon cancer example: elapsed seconds per optimization run for each method. Bars are stacked by whether the run converged or warned."}
+plot_seconds(colon_results$runs)
+```
+
+## Primary biliary cholangitis example
+
+This example is a stress test: its prognostic hazard ratios are more extreme than those of most subgroups in published forest plots.
+The patient-level data, the true subgroups, and the summary statistics all come from `survival::pbc`.
+
+```{r pbc}
+data <- survival::pbc
+data <- data[!is.na(data$trt), ] # The 312 randomized patients.
+patient <- group_data_patient(
+  tibble::tibble(
+    arm = ifelse(data$trt == 1, "treatment", "control"), # 1 = D-penicillamine.
+    time = as.numeric(data$time),
+    event = as.integer(data$status == 2) # 2 = death, 1 = transplant.
+  ),
+  arm = "arm",
+  treatment = "treatment",
+  time = "time",
+  event = "event"
+)
+yes_no <- \(x) factor(ifelse(x, "yes", "no"), levels = c("no", "yes"))
+true_subgroups <- patient
+true_subgroups$hepatomegaly <- yes_no(data$hepato == 1)
+true_subgroups$spiders <- yes_no(data$spiders == 1)
+true_subgroups$edema <- yes_no(data$edema > 0)
+true_subgroups$stage4 <- yes_no(data$stage == 4)
+variables <- c("hepatomegaly", "spiders", "edema", "stage4")
+summary <- group_data_summary(
+  group_analysis_summary(true_subgroups, variables),
+  variable = "variable",
+  level = "level",
+  patients = "patients",
+  events = "events",
+  hazard_ratio = "hazard_ratio"
+)
+pbc <- list(patient = patient, summary = summary)
+pbc$truth <- prognostic_table(true_subgroups, summary)
+```
+
+The true prognostic hazard ratios are:
+
+```{r, echo = FALSE}
+show_truth(pbc$truth)
+```
+
+We run `r reps` replications of each method.
+
+```{r pbc-benchmark}
+set.seed(2)
+pbc_results <- run_benchmark(
+  benchmark_methods(),
+  reps = reps,
+  replication = \(method) replication(method, pbc)
+)
+```
+
+### Estimates
+
+```{r, echo = FALSE, results = "asis"}
+failed <- sum(is.na(pbc_results$estimates$estimate))
+if (failed > 0L) {
+  cat(
+    "The model could not be fit in", failed,
+    "combinations of replicate dataset and subgroup level,",
+    "which are excluded from the figure.\n"
+  )
+}
+```
+
+```{r pbc-plot, echo = FALSE, fig.height = 6.5, fig.width = 9, fig.alt = "Grid of histograms with one row per non-reference subgroup level and one column per method and stage. Each histogram shows the prognostic hazard ratio of each replicate dataset minus the true one, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Primary biliary cholangitis example: prognostic hazard ratio of each subgroup level, replicate minus truth, for the sampled and optimized datasets of each method. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(
+  pbc_results$estimates,
+  columns = c("method", "stage"),
+  xlab = "Prognostic hazard ratio: replicate minus truth"
+)
+```
+
+### Time and convergence
+
+```{r, echo = FALSE}
+table_convergence(pbc_results$runs)
+```
+
+```{r pbc-runs-plot, echo = FALSE, fig.alt = "Histograms of the elapsed seconds per optimization run on a log scale, one panel per method. Bars are stacked by whether the run converged or warned that the loss did not fall below the tolerance.", fig.cap = "Primary biliary cholangitis example: elapsed seconds per optimization run for each method. Bars are stacked by whether the run converged or warned."}
+plot_seconds(pbc_results$runs)
+```
+
+## Simulated example
+
+`simulate_dataset()` simulates one dataset, computes the summary statistics of its true subgroups, and fits the model to the true subgroups.
+
+```{r simulated}
+simulate_dataset <- function(n) {
+  levels <- c("low", "middle", "high")
+  log_prognostic <- log(c(1, 1.5, 2))
+  log_treatment <- log(c(0.5, 0.7, 0.9))
+  treatment <- stats::rbinom(n, 1L, 0.5)
+  x <- sample.int(3L, n, replace = TRUE, prob = c(0.3, 0.3, 0.4))
+  rate <- 0.1 * exp(log_prognostic[x] + log_treatment[x] * treatment)
+  event_time <- stats::rexp(n, rate)
+  censor_time <- stats::runif(n, 0, 20)
+  patient <- group_data_patient(
+    tibble::tibble(
+      arm = ifelse(treatment == 1L, "treatment", "control"),
+      time = pmin(event_time, censor_time),
+      event = as.integer(event_time <= censor_time)
+    ),
+    arm = "arm",
+    treatment = "treatment",
+    time = "time",
+    event = "event"
+  )
+  true_subgroups <- patient
+  true_subgroups$group <- factor(levels[x], levels = levels)
+  summary <- group_data_summary(
+    group_analysis_summary(true_subgroups, "group"),
+    variable = "variable",
+    level = "level",
+    patients = "patients",
+    events = "events",
+    hazard_ratio = "hazard_ratio"
+  )
+  list(
+    patient = patient,
+    summary = summary,
+    truth = prognostic_table(true_subgroups, summary)
+  )
+}
+```
+
+We simulate `r simulated_datasets` datasets and run `r simulated_reps` replications of each method on each.
+Each replicate is compared with the true prognostic hazard ratios of its own simulated dataset, and the figures and the table pool all simulated datasets.
+
+```{r simulated-benchmark}
+set.seed(3)
+simulated_results <- lapply(seq_len(simulated_datasets), \(dataset) {
+  example <- simulate_dataset(simulated_patients)
+  results <- run_benchmark(
+    benchmark_methods(),
+    reps = simulated_reps,
+    replication = \(method) replication(method, example)
+  )
+  list(
+    estimates = cbind(dataset = dataset, results$estimates),
+    runs = results$runs
+  )
+})
+simulated_estimates <- do.call(rbind, lapply(simulated_results, \(x) x$estimates))
+simulated_runs <- do.call(rbind, lapply(simulated_results, \(x) x$runs))
+```
+
+### Estimates
+
+```{r, echo = FALSE, results = "asis"}
+failed <- sum(is.na(simulated_estimates$estimate))
+if (failed > 0L) {
+  cat(
+    "The model could not be fit in", failed,
+    "combinations of replicate dataset and subgroup level,",
+    "which are excluded from the figure.\n"
+  )
+}
+```
+
+```{r simulated-plot, echo = FALSE, fig.height = 4, fig.width = 9, fig.alt = "Grid of histograms with one row per non-reference level of the simulated subgroup variable and one column per method and stage. Each histogram shows the prognostic hazard ratio of each replicate dataset minus the true one, pooled over all simulated datasets, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Simulated example: prognostic hazard ratio of each subgroup level, replicate minus truth, for the sampled and optimized datasets of each method, pooled over all simulated datasets. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(
+  simulated_estimates,
+  columns = c("method", "stage"),
+  xlab = "Prognostic hazard ratio: replicate minus truth"
+)
+```
+
+### Time and convergence
+
+```{r, echo = FALSE}
+table_convergence(simulated_runs)
+```
+
+```{r simulated-runs-plot, echo = FALSE, fig.alt = "Histograms of the elapsed seconds per optimization run on a log scale, one panel per method. Bars are stacked by whether the run converged or warned that the loss did not fall below the tolerance.", fig.cap = "Simulated example: elapsed seconds per optimization run for each method, pooled over all simulated datasets. Bars are stacked by whether the run converged or warned."}
+plot_seconds(simulated_runs)
+```

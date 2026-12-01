@@ -65,156 +65,79 @@ Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("r
 
 ## Purpose
 
-`vignette("sampling", package = "retrogroup")` claims that sampled datasets reproduce the subgroup log hazard ratios on average.
-This vignette checks that claim for `group_sample_unconstrained()` and `group_sample_constrained()`, and it also checks how well the sampled datasets reproduce the standard errors of the log hazard ratios.
+`vignette("sampling", package = "retrogroup")` claims that sampled datasets reproduce the subgroup hazard ratios on average.
+This vignette checks that claim by simulation for `group_sample_unconstrained()` and `group_sample_constrained()`.
 
 ## Method
 
-Each benchmark starts from a patient-level dataset whose true subgroups are known.
-For each subgroup level, `group_analysis_summary()` fits the Cox model `survival::coxph(Surv(time, event) ~ treatment)` to the patients in that level, and the estimated log hazard ratio is the target for that level.
-We then hide the true subgroups and give the sampler only the summary statistics.
-The sampler imputes the subgroups, and `group_analysis_summary()` fits the same Cox model to the patients in each imputed level.
-Over many sampled datasets, the mean log hazard ratio in each imputed level should match its target.
+Each benchmark starts with a patient-level dataset whose true subgroups are known.
+The target hazard ratio of each subgroup level comes from `group_analysis_summary()`, which fits a Cox proportional hazards model to the patients in that level, with treatment as the only covariate and Efron's method for ties.
+We hide the true subgroups, sample new ones from the summary statistics, and compute the hazard ratios of the sampled dataset with `group_analysis_summary()`.
 
-We run two versions of this experiment:
+We run two examples:
 
-1. **Colon cancer example.** The 619 patients of `group_example_patient()` with the target log hazard ratios in `group_example_summary()`.
-   These are real data, so this example shows how the samplers perform in a realistic setting where the proportional hazards model behind `group_analysis_probability()` may not hold exactly.
-2. **Simulated example.** Datasets of `r simulated_patients` patients each, with one subgroup variable of three levels, log hazard ratios $(-0.8, 0, 0.5)$, and prevalences $(0.3, 0.3, 0.4)$.
-   The data-generating model agrees with the model that `group_analysis_probability()` uses for the subgroup probabilities, so this example shows how the samplers perform when that model is correct.
-   Any remaining difference from the targets is due to the samplers, not to model misspecification.
+1. **Colon cancer example.** The 619 patients of `group_example_patient()` with the target hazard ratios of `group_example_summary()`.
+   These are real data, so the proportional hazards model behind `group_analysis_probability()` may not hold exactly.
+2. **Simulated example.** Datasets of `r simulated_patients` patients each, with one subgroup variable of three levels, treatment hazard ratios $(e^{-0.8}, 1, e^{0.5}) \approx (0.449, 1, 1.649)$, and prevalences $(0.3, 0.3, 0.4)$.
+   In the control arm, the prognostic hazard ratios of the levels relative to the first level are $(1, e^{-0.5}, e^{0.7}) \approx (1, 0.607, 2.014)$.
+   The data-generating model agrees with the model behind `group_analysis_probability()`, so any difference from the targets is due to the samplers.
 
-Each experiment reports a table of targets, means over the sampled datasets, and their differences (mean minus target).
-Each figure shows the difference between a sampled dataset's estimate and its target: points are means, and bars span the central 95% of sampled datasets.
+For `group_sample_constrained()`, the benchmark stops with an error unless the number of patients in each subgroup level of every sampled dataset exactly matches the assumed counts.
+
+Each figure shows histograms of the hazard ratio of each sampled dataset minus its target, with one panel per subgroup level and sampler.
+A histogram centered on zero means the sampler reproduces the target on average, and its width shows how much a single sampled dataset varies around the target.
+
+```{r benchmarks, fold = TRUE, code = readLines("benchmarks.R")}
+```
 
 ```{r helpers, fold = TRUE}
-samplers <- list(
-  Unconstrained = group_sample_unconstrained,
-  Constrained = group_sample_constrained
-)
-
-quantities <- c(
-  "Log hazard ratio" = "log_hazard_ratio",
-  "Standard error" = "standard_error"
-)
-
-# Estimates from repeated calls to one sampler on one dataset:
-# one row per sampled dataset, subgroup level, and quantity.
-sample_estimates <- function(sampler, data, reps) {
-  summary <- data$summary
-  variables <- unique(summary$variable)
-  key <- paste(summary$variable, summary$level)
-  # Array of estimates: subgroup level x quantity x sampled dataset.
-  fits <- replicate(reps, {
-    sample <- sampler(data$patient, summary)
-    estimates <- group_analysis_summary(sample, variables)
-    rows <- match(key, paste(estimates$variable, estimates$level))
-    as.matrix(estimates[rows, quantities])
-  })
-  subgroup <- paste0(summary$variable, ": ", summary$level)
-  rows <- lapply(names(quantities), \(quantity) {
-    data.frame(
-      subgroup = factor(subgroup, levels = subgroup),
-      quantity = factor(quantity, levels = names(quantities)),
-      target = summary[[quantities[[quantity]]]],
-      estimate = c(fits[, quantities[[quantity]], ])
-    )
-  })
-  do.call(rbind, rows)
+# One replication: sample the subgroups of data$patient from data$summary,
+# then compare the hazard ratios of the sampled subgroups with their
+# targets. Constrained samplers must reproduce the assumed counts.
+replication <- function(method, data) {
+  variables <- unique(data$summary$variable)
+  sampled <- method$sample(data$patient, data$summary)
+  achieved <- group_analysis_summary(sampled, variables)
+  if (method$constrained) {
+    check_counts(achieved, data$summary, "sampled dataset")
+  }
+  list(estimates = compare_summary(data$summary, achieved), runs = NULL)
 }
 
-# Benchmark every sampler on the same list of datasets.
-# Returns one row per sampler, subgroup level, and quantity.
-benchmark <- function(datasets, reps) {
-  estimates <- lapply(names(samplers), \(name) {
-    estimates <- lapply(
-      datasets,
-      \(data) sample_estimates(samplers[[name]], data, reps)
-    )
-    cbind(
-      sampler = factor(name, levels = names(samplers)),
-      do.call(rbind, estimates)
-    )
-  })
-  estimates <- do.call(rbind, estimates)
-  estimates$difference <- estimates$estimate - estimates$target
-  out <- stats::aggregate(
-    cbind(target, estimate, difference) ~ subgroup + quantity + sampler,
-    data = estimates,
-    FUN = mean
-  )
-  interval <- stats::aggregate(
-    difference ~ subgroup + quantity + sampler,
-    data = estimates,
-    FUN = stats::quantile,
-    probs = c(0.025, 0.975)
-  )
-  out$lower <- interval$difference[, 1L]
-  out$upper <- interval$difference[, 2L]
-  out
-}
-
+# Simulate a dataset whose true subgroups follow the model behind
+# group_analysis_probability(), with prognostic effects gamma and treatment
+# effects beta on the log hazard scale. Returns the patients without their
+# subgroups and the summary statistics of the true subgroups.
 simulate_dataset <- function(n) {
+  gamma <- c(0, -0.5, 0.7)
   beta <- c(-0.8, 0, 0.5)
   levels <- c("low", "middle", "high")
   treatment <- stats::rbinom(n, 1L, 0.5)
   x <- sample.int(3L, n, replace = TRUE, prob = c(0.3, 0.3, 0.4))
-  event_time <- stats::rexp(n, 0.1 * exp(beta[x] * treatment))
+  event_time <- stats::rexp(n, 0.1 * exp(gamma[x] + beta[x] * treatment))
   censor_time <- stats::runif(n, 0, 20)
-  patient <- tibble::tibble(
-    treatment = treatment,
-    time = pmin(event_time, censor_time),
-    event = as.integer(event_time <= censor_time),
-    group = factor(levels[x], levels = levels)
-  )
-  summary <- group_analysis_summary(patient, "group")
-  patient$group <- NULL
-  list(patient = patient, summary = summary)
-}
-
-# Show 3 decimal places, but use 3 significant figures for nonzero values
-# that would otherwise round to zero, in scientific notation.
-format_number <- function(x) {
-  ifelse(
-    x != 0 & round(x, 3L) == 0,
-    formatC(x, digits = 2L, format = "e"),
-    formatC(x, digits = 3L, format = "f")
-  )
-}
-
-show_table <- function(x) {
-  hr <- x[x$quantity == "Log hazard ratio", ]
-  se <- x[x$quantity == "Standard error", ]
-  knitr::kable(
-    data.frame(
-      Sampler = hr$sampler,
-      Subgroup = hr$subgroup,
-      `Target log HR` = format_number(hr$target),
-      `Mean log HR` = format_number(hr$estimate),
-      `Log HR difference` = format_number(hr$difference),
-      `Target SE` = format_number(se$target),
-      `Mean SE` = format_number(se$estimate),
-      `SE difference` = format_number(se$difference),
-      check.names = FALSE
+  patient <- group_data_patient(
+    tibble::tibble(
+      arm = ifelse(treatment == 1L, "treatment", "control"),
+      time = pmin(event_time, censor_time),
+      event = as.integer(event_time <= censor_time)
     ),
-    align = c("l", "l", rep("r", 6L)),
-    row.names = FALSE
+    arm = "arm",
+    treatment = "treatment",
+    time = "time",
+    event = "event"
   )
-}
-
-show_plot <- function(x) {
-  ggplot(x, aes(x = difference, xmin = lower, xmax = upper, y = subgroup)) +
-    geom_vline(xintercept = 0, color = "#8c8b86") +
-    geom_pointrange(color = "#2a78d6", size = 0.4) +
-    facet_grid(sampler ~ quantity, scales = "free_x") +
-    scale_y_discrete(limits = rev) +
-    labs(x = "Estimate minus target", y = NULL) +
-    theme_minimal(base_size = 11) +
-    theme(
-      panel.grid.minor = element_blank(),
-      panel.grid.major.y = element_blank(),
-      panel.spacing = grid::unit(1, "lines")
-    )
+  truth <- patient
+  truth$group <- factor(levels[x], levels = levels)
+  summary <- group_data_summary(
+    group_analysis_summary(truth, "group"),
+    variable = "variable",
+    level = "level",
+    patients = "patients",
+    events = "events",
+    hazard_ratio = "hazard_ratio"
+  )
+  list(patient = patient, summary = summary)
 }
 ```
 
@@ -223,55 +146,38 @@ show_plot <- function(x) {
 We draw `r colon_reps` sampled datasets with each sampler.
 
 ```{r colon}
-colon <- list(
-  patient = group_data_patient(
-    group_example_patient(),
-    arm = "arm",
-    treatment = "Lev+5FU",
-    time = "time",
-    event = "event"
-  ),
-  summary = group_data_summary(
-    group_example_summary(),
-    variable = "variable",
-    level = "level",
-    patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
-  )
-)
-
+colon <- example_colon()
 set.seed(1)
-colon_results <- benchmark(list(colon), reps = colon_reps)
+colon_results <- run_benchmark(
+  benchmark_methods(),
+  reps = colon_reps,
+  replication = \(method) replication(method, colon)
+)
 ```
 
-```{r, echo = FALSE}
-show_table(colon_results)
-```
-
-```{r colon-plot, echo = FALSE, fig.height = 5, fig.alt = "Grid of dot-and-interval panels. Columns are the log hazard ratio and its standard error, rows are the samplers, and each panel has one horizontal interval per colon subgroup level, plotted as estimate minus target with a vertical reference line at zero.", fig.cap = "Colon cancer example: estimate minus target for each subgroup level, quantity, and sampler. Points are means over the sampled datasets, and bars span quantile intervals of the sampled datasets. A point on the vertical line at zero means the sampled datasets reproduce the target on average."}
-show_plot(colon_results)
+```{r colon-plot, echo = FALSE, fig.height = 8, fig.alt = "Grid of histograms with one row per colon subgroup level and one column per sampler. Each histogram shows the hazard ratio of each sampled dataset minus its target, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Colon cancer example: hazard ratio of each sampled dataset minus its target, for each subgroup level and sampler. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(colon_results$estimates)
 ```
 
 ## Simulated example
 
 We simulate `r simulated_datasets` datasets and draw `r simulated_reps` sampled datasets from each with each sampler.
-Each estimate is compared with the target of the simulated dataset it was sampled from, and the results pool all simulated datasets.
+Each sampled dataset is compared with the targets of its own simulated dataset, and the histograms pool all simulated datasets.
 
 ```{r simulated}
 set.seed(2)
-simulated <- replicate(
-  simulated_datasets,
-  simulate_dataset(simulated_patients),
-  simplify = FALSE
-)
-simulated_results <- benchmark(simulated, reps = simulated_reps)
+simulated_estimates <- lapply(seq_len(simulated_datasets), \(dataset) {
+  data <- simulate_dataset(simulated_patients)
+  results <- run_benchmark(
+    benchmark_methods(),
+    reps = simulated_reps,
+    replication = \(method) replication(method, data)
+  )
+  cbind(dataset = dataset, results$estimates)
+})
+simulated_estimates <- do.call(rbind, simulated_estimates)
 ```
 
-```{r, echo = FALSE}
-show_table(simulated_results)
-```
-
-```{r simulated-plot, echo = FALSE, fig.alt = "Grid of dot-and-interval panels. Columns are the log hazard ratio and its standard error, rows are the samplers, and each panel has one horizontal interval per level of the simulated subgroup variable, plotted as estimate minus target with a vertical reference line at zero.", fig.cap = "Simulated example: estimate minus target for each subgroup level, quantity, and sampler, pooled over all simulated datasets. Points are means over the sampled datasets, and bars span quantile intervals of the sampled datasets. A point on the vertical line at zero means the sampled datasets reproduce the target on average."}
-show_plot(simulated_results)
+```{r simulated-plot, echo = FALSE, fig.height = 5, fig.alt = "Grid of histograms with one row per level of the simulated subgroup variable and one column per sampler. Each histogram shows the hazard ratio of each sampled dataset minus its target, pooled over all simulated datasets, with a solid gray line at zero and a dashed line at the mean.", fig.cap = "Simulated example: hazard ratio of each sampled dataset minus its target, for each subgroup level and sampler, pooled over all simulated datasets. The solid gray line marks zero, and the dashed line marks the mean."}
+plot_differences(simulated_estimates)
 ```

@@ -38,8 +38,11 @@ All the requirements of \code{\link[=group_analysis_probability]{group_analysis_
 may have the same name as a column of \code{patient}.
 
 The sampled number of patients in each subgroup level is not
-guaranteed to equal the published number of patients in \code{summary}.
-Use \code{\link[=group_sample_constrained]{group_sample_constrained()}} to preserve the published counts.
+guaranteed to equal the assumed number of patients in \code{summary}.
+Use \code{\link[=group_sample_constrained]{group_sample_constrained()}} to preserve the assumed counts.
+
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups.
 
 Sampling uses R's random number generator. Call \code{\link[=set.seed]{set.seed()}}
 beforehand for reproducible results.
@@ -57,8 +60,8 @@ beforehand for reproducible results.
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   set.seed(0)
   sample <- group_sample_unconstrained(patient, summary)

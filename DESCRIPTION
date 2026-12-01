@@ -1,6 +1,6 @@
 Package: retrogroup
 Title: Reconstruct Patient-Level Subgroup Membership in Survival Data
-Version: 0.0.2
+Version: 0.0.3
 Authors@R: c(
   person(
     given = c("William", "Michael"),
@@ -21,6 +21,7 @@ Description: Patient-level survival outcomes for a whole clinical trial
   patient belongs to each subgroup level, and a sampling method uses these
   probabilities to impute a subgroup level for each patient.
 License: MIT + file LICENSE
+SystemRequirements: USE_C99
 URL: https://wlandau.github.io/retrogroup/, https://github.com/wlandau/retrogroup
 BugReports: https://github.com/wlandau/retrogroup/issues
 Depends:

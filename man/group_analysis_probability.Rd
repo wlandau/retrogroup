@@ -30,19 +30,30 @@ column names are exactly the levels, in the same order as in
 \description{
 Estimate the posterior probability that each patient
 belongs to each level of each subgroup variable, given the
-patient-level survival data and the published subgroup statistics.
+patient-level survival data and the assumed subgroup statistics.
 }
 \details{
 \code{group_analysis_probability()} computes the estimated posterior
-probabilities \eqn{p_{ik}} defined in the "Computation" section of
-\code{vignette("model", package = "retrogroup")}, separately for each
-subgroup variable. See that section for the formulas, including the
-error when any probability is numerically indistinguishable from zero.
+probabilities \eqn{p_{ik}} defined in the "Posterior probability
+estimation" section of \code{vignette("model", package = "retrogroup")},
+separately for each subgroup variable. See that section for the
+formulas, including the error when any probability is numerically
+indistinguishable from zero.
+
+The probabilities depend on the estimated prognostic effects
+\eqn{\hat{\gamma}_k} and the estimated baseline cumulative hazard
+\eqn{\hat{\Lambda}_0(t)} of
+\code{vignette("estimates", package = "retrogroup")}. The prognostic
+effects come from the event counts, the patient counts, and the
+hazard ratios in \code{summary}, after clamping each event count to between
+1/2 and \eqn{n_k - 1/2}. The baseline cumulative hazard is a modified
+Breslow estimate that uses the prognostic effects.
 
 The total number of patients of every subgroup variable in
-\code{summary} must equal the number of rows of \code{patient}. See the details
-of \code{\link[=group_data_summary]{group_data_summary()}} for how to choose the counts. The
-\code{standard_error} column of \code{summary} is not used.
+\code{summary} must equal the number of rows of \code{patient}, and the total
+number of events of every subgroup variable must equal the number of
+events in \code{patient}. See the details of \code{\link[=group_data_summary]{group_data_summary()}} for how
+to choose the counts.
 }
 \examples{
   patient <- group_data_patient(
@@ -57,8 +68,8 @@ of \code{\link[=group_data_summary]{group_data_summary()}} for how to choose the
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   probability <- group_analysis_probability(patient, summary)
   names(probability)

@@ -7,8 +7,8 @@
 group_optimize_unconstrained(
   patient,
   summary,
-  iterations = 1000L,
-  tolerance = 1e-06
+  iterations = 10000L,
+  tolerance = 0.001
 )
 }
 \arguments{
@@ -18,14 +18,22 @@ group_optimize_unconstrained(
 \item{summary}{Summary subgroup statistics, the output of
 \code{\link[=group_data_summary]{group_data_summary()}}.}
 
-\item{iterations}{Non-negative whole number, the maximum number of
-iterations for each subgroup variable. Each iteration draws one
-patient and fits one Cox model per subgroup level.}
+\item{iterations}{Non-negative integer, the maximum number of
+iterations for each subgroup variable. A flip step fits one Cox model
+per subgroup level, and a swap step fits two Cox models.}
 
-\item{tolerance}{Non-negative number. The search for each subgroup
-variable stops when the loss \eqn{\Delta(x)} falls below \code{tolerance}.
-The loss is a sum of squares, so the default of \code{1e-6} stops when the
-observed and published statistics agree to roughly \code{1e-3}.}
+\item{tolerance}{Non-negative number on the linear (natural) scale of
+the hazard ratio, not the log scale. The search for each subgroup
+variable stops when the loss \eqn{\Delta} falls below \code{tolerance}.
+Because \eqn{\Delta} is the Euclidean distance between the observed
+and assumed hazard ratios themselves, a loss below \code{tolerance}
+guarantees that the observed hazard ratio of every subgroup level is
+within \code{tolerance} of its assumed value.
+The default of \code{1e-3} is much finer than the two decimal places
+hazard ratios are usually published with. However, a small
+\code{tolerance} may be unreachable, in which case the search runs for all
+\code{iterations}. Larger values such as \code{1e-2} give faster but coarser
+fits.}
 }
 \value{
 A tibble with the same rows and columns as \code{patient}, in the
@@ -35,39 +43,52 @@ levels whose levels are those of the subgroup variable in
 }
 \description{
 Refine sampled subgroup levels so that the subgroup
-statistics observed in the data match the published subgroup
+statistics observed in the data match the assumed subgroup
 statistics in \code{summary}. Patient counts are not preserved.
 }
 \details{
 \code{group_optimize_unconstrained()} implements the
 "Optimization for unconstrained sampling" section of
 \code{vignette("optimization", package = "retrogroup")}, separately for each
-subgroup variable. The loss \eqn{\Delta(x)} is the squared Euclidean
-distance between the observed and published log hazard ratios, plus
-the squared distance between the observed and published standard
-errors for the subgroup levels whose \code{standard_error} in \code{summary}
-is not \code{NA}. The observed statistics come from a Cox proportional
-hazards model of each subgroup level with treatment as the only
+subgroup variable. The loss \eqn{\Delta} is the Euclidean
+distance between the observed and assumed hazard ratios of the levels
+of the subgroup variable, as defined in the "Loss function" section of
+that vignette. The loss does not steer the number of patients or the
+number of events in each level. The observed hazard ratios come from a Cox proportional hazards
+model of each subgroup level with treatment as the only
 covariate, as in \code{\link[survival:coxph]{survival::coxph()}}. If the model cannot be fit for
 some subgroup level, for example because the level is empty or one of
 its arms has no events, the loss is infinite.
 
-Each iteration draws a patient \eqn{i} uniformly at random and moves
-that patient to the subgroup level \eqn{k} that minimizes
-\eqn{\Delta(x^{(i \to k)})}. The patient stays put if the current
-level ties for the minimum, so the loss never increases. The search
+Each iteration takes a flip step with probability 1/2 and a swap step
+otherwise, as defined in the "Moves" section of the vignette. If no
+swap is possible, the iteration takes a flip step instead. A flip step
+draws a patient \eqn{i} uniformly at random and moves that patient to
+the subgroup level \eqn{k} that minimizes \eqn{\Delta^{(i \to k)}},
+or leaves the patient in place if the current level ties for the
+minimum. A swap step draws a pair of patients \eqn{(i, j)} uniformly
+at random from the pairs with \eqn{x_i \ne x_j} and exchanges their
+subgroup levels if the exchange reduces the loss. Neither step ever
+increases the loss. The search
 for each subgroup variable stops when the loss falls below \code{tolerance}
-or after \code{iterations} iterations, whichever comes first. If the loss
-of any subgroup variable is still at least \code{tolerance} after
-\code{iterations} iterations, \code{group_optimize_unconstrained()} throws a
-warning of class \code{"retrogroup_warning"} that lists those subgroup
-variables and their final losses.
+or after \code{iterations} iterations,
+whichever comes first. If the loss of any subgroup variable is still
+at least \code{tolerance} after \code{iterations} iterations,
+\code{group_optimize_unconstrained()} throws a warning of class
+\code{"retrogroup_warning"} that lists those subgroup variables and their
+final losses.
 
 The search is greedy, so it may settle in a local minimum. The number
-of patients in each subgroup level is not guaranteed to equal the
-published number of patients in \code{summary}. Use
+of patients and the number of events in each subgroup level are not
+guaranteed to equal the assumed counts in \code{summary}. Use
 \code{\link[=group_optimize_constrained]{group_optimize_constrained()}} on the output of
-\code{\link[=group_sample_constrained]{group_sample_constrained()}} to preserve the published counts.
+\code{\link[=group_sample_constrained]{group_sample_constrained()}} to preserve the assumed number of
+patients.
+
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups. The statistician
+who uses the optimized data in an analysis, for example for covariate
+adjustment, is responsible for the consequences.
 
 In addition to the requirements of \code{\link[=group_analysis_probability]{group_analysis_probability()}}, \code{patient}
 must have one column per subgroup variable in \code{summary}, named after
@@ -93,8 +114,8 @@ beforehand for reproducible results.
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   summary <- summary[summary$variable == "age", ]
   set.seed(0)
@@ -102,7 +123,7 @@ beforehand for reproducible results.
   optimized <- group_optimize_unconstrained(
     sample,
     summary,
-    tolerance = 1e-4,
+    tolerance = 1e-2,
     iterations = 100L
   )
   summary

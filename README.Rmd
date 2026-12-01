@@ -2,6 +2,7 @@
 output:
   github_document:
     pandoc_args: ["--wrap=preserve"]
+bibliography: inst/bibliography.bib
 ---
 
 ```{r, include = FALSE}
@@ -45,13 +46,17 @@ The vignettes explain the method and check its performance:
   * [The model and posterior](https://wlandau.github.io/retrogroup/articles/model.html)
   * [Sampling subgroups](https://wlandau.github.io/retrogroup/articles/sampling.html)
   * [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html)
-* Benchmarks
+* Verification
   * [Sampling benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html)
   * [Optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html)
+  * [Prognostic benchmarks](https://wlandau.github.io/retrogroup/articles/prognostic.html)
+* Appendix
+  * [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html)
+  * [Estimates of unknown model parameters](https://wlandau.github.io/retrogroup/articles/estimates.html)
 
 ## Usage
 
-A typical workflow has four steps: gather the patient-level data and the published subgroup statistics, convert them to the standard format of `retrogroup`, sample subgroup membership for each patient, and optionally optimize the sampled subgroups to match the published statistics.
+A typical workflow has four steps: gather the patient-level data and the published subgroup statistics, convert them to the standard format of `retrogroup`, sample subgroup membership for each patient, and optionally optimize the sampled subgroups to match the assumed statistics.
 
 ### Example data
 
@@ -64,7 +69,7 @@ group_example_patient()
 ```
 
 `group_example_summary()` returns subgroup statistics like the ones a publication would report.
-For each level of age, nodal status, and sex, it gives the number of patients and the log hazard ratio (with standard error) of treatment versus control.
+For each level of age, nodal status, and sex, it gives the number of patients, the number of events, the hazard ratio of treatment versus control, and the 95% confidence interval of the hazard ratio.
 
 ```{r, eval = TRUE}
 group_example_summary()
@@ -74,6 +79,7 @@ group_example_summary()
 
 `group_data_patient()` and `group_data_summary()` check the input data for consistency and convert it to the standard format the rest of the package expects.
 You supply the column names of your own data and state which study arm is the treatment arm.
+In the summary, the patient counts must add up to the number of patients in the patient-level data for every subgroup variable.
 
 ```{r, eval = TRUE}
 patient <- group_data_patient(
@@ -89,15 +95,50 @@ summary <- group_data_summary(
   variable = "variable",
   level = "level",
   patients = "patients",
-  log_hazard_ratio = "log_hazard_ratio",
-  standard_error = "standard_error"
+  events = "events",
+  hazard_ratio = "hazard_ratio"
 )
 ```
+
+### Event counts (optional)
+
+Some publications report confidence intervals of the subgroup hazard ratios, but not the subgroup event counts.
+In that case, `group_data_events()` can approximate the event counts from the confidence bounds.
+First, call `group_data_summary()` with `events = NULL` to skip the event counts.
+
+```{r, eval = TRUE}
+summary_no_events <- group_data_summary(
+  group_example_summary(),
+  variable = "variable",
+  level = "level",
+  patients = "patients",
+  events = NULL,
+  hazard_ratio = "hazard_ratio"
+)
+```
+
+Then pass the lower and upper confidence bounds of each hazard ratio to `group_data_events()`.
+It returns a new summary object with approximate event counts.
+
+```{r, eval = TRUE}
+summary_approximate <- group_data_events(
+  patient,
+  summary_no_events,
+  lower = group_example_summary()$lower,
+  upper = group_example_summary()$upper
+)
+summary_approximate
+```
+
+The approximate event counts are close to the true counts in `summary`, but they are not exact.
+Choosing event counts is a decision about the reconstruction, so please disclose the counts used and how they were chosen.
+See [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html) for the method.
+The rest of this example uses `summary`, which has the true event counts.
 
 ### Sampling
 
 `group_sample_unconstrained()` estimates^[via `group_analysis_probability()`] the posterior probability that each patient belongs to each subgroup level, then samples a subgroup level independently for each patient.
-`group_sample_constrained()` is similar, but it ensures that the number of patients in each subgroup level exactly matches the respective count in `summary$patients`.
+`group_sample_constrained()` is similar, but it ensures that the number of patients in each subgroup level exactly matches `summary$patients`.
 
 ```{r, eval = TRUE}
 set.seed(0)
@@ -108,26 +149,23 @@ sample <- group_sample_constrained(patient, summary)
 sample
 ```
 
-Each sampled dataset is one random draw, so its subgroup hazard ratios differ somewhat from the published ones.
-Across many draws, however, they match the published log hazard ratios on average.
+Each sampled dataset is one random draw, so its subgroup hazard ratios differ somewhat from the assumed ones.
+Across many draws, however, they match the assumed hazard ratios on average.
 The [sampling benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html) show this for both the colon cancer example and simulated data.
 
-The model has no prognostic effect, so sampled subgroup levels are not (on average) associated with the disease's natural history, and sampled datasets should not be used for covariate adjustment.
+The model includes a prognostic effect for each subgroup level, estimated from the assumed event counts, but the sampled event counts are not guaranteed to match `summary$events`.
 
 ### Optimization
 
-Optimization refines a single sampled dataset so that its subgroup hazard ratios match the published ones.
-`group_optimize_unconstrained()` starts from the output of `group_sample_unconstrained()` and moves one patient at a time to the subgroup level that best reduces the discrepancy.
-`group_optimize_constrained()` starts from the output of `group_sample_constrained()` and swaps the subgroup levels of pairs of patients, so the number of patients in each subgroup level never changes.
+Optimization refines a single sampled dataset so that its subgroup hazard ratios match the assumed ones.
+Optimization proposes two kinds of moves: a flip moves one patient to the subgroup level that best reduces the discrepancy, and a swap exchanges the subgroup levels of two patients.
+`group_optimize_unconstrained()` starts from the output of `group_sample_unconstrained()` and mixes flips and swaps.
+`group_optimize_constrained()` starts from the output of `group_sample_constrained()` and uses only swaps, so the number of patients in each subgroup level never changes.
+Both optimizers target hazard ratios only, so the event counts are not guaranteed to match `summary$events`.
 
 ```{r, eval = TRUE}
 set.seed(0)
-optimized <- group_optimize_constrained(
-  sample,
-  summary,
-  iterations = 10000L,
-  tolerance = 4e-5
-)
+optimized <- group_optimize_constrained(sample, summary)
 ```
 
 `group_analysis_summary()` computes the subgroup statistics of a patient-level dataset.
@@ -136,13 +174,52 @@ optimized <- group_optimize_constrained(
 group_analysis_summary(optimized)
 ```
 
-The optimized dataset matches the published counts, log hazard ratios, and standard errors in `summary`.
+The optimized dataset matches the assumed patient counts and hazard ratios in `summary`.
 
 ```{r, eval = TRUE}
 summary
 ```
 
-If the published standard errors are supplied, optimization introduces prognostic information, but only indirectly, through the association between standard errors and event counts.
-The statistician running the analyses should investigate this indirect prognostic information before using optimized datasets for covariate adjustment.
+Optimization targets the hazard ratios of treatment versus control only.
+It does not reproduce the timing of events within the subgroup levels of the original data.
+We make no claims about the prognostic information of optimized subgroups, but the [prognostic benchmarks](https://wlandau.github.io/retrogroup/articles/prognostic.html) examine it empirically.
+A reconstructed dataset is not the original data, and the statistician who uses it in an analysis, for example for covariate adjustment, is responsible for the consequences.
 
 See [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html) for the method and the [optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html) for its performance.
+
+## Code of conduct
+
+Please note that this package is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md).
+
+## AI usage
+
+This package was designed and implemented with the help of generative AI.
+The human author used Claude Fable 5.2 to search for the statistical resources that serve as the foundation of the methodology (including but not limited to @rodriguez2010, @lin2007,  and @klein2003) and discuss their contents.
+Then, the human author wrote almost all the primary methodology vignettes from scratch, with only a light touch of GitHub Copilot (powered by Claude Sonnet 5) just to catch spelling and notation errors:
+
+* [The motivating problem](https://wlandau.github.io/retrogroup/articles/framing.html)
+* [The model and posterior](https://wlandau.github.io/retrogroup/articles/model.html)
+* [Sampling subgroups](https://wlandau.github.io/retrogroup/articles/sampling.html)
+* [Approximating event counts](https://wlandau.github.io/retrogroup/articles/events.html)
+* [Estimates of unknown model parameters](https://wlandau.github.io/retrogroup/articles/estimates.html)
+
+The remaining vignettes were drafted by Claude Fable 5.2 and Claude Opus 5.5, then carefully reviewed by the human author for correctness and consistency:
+
+* [The usage guide](https://wlandau.github.io/retrogroup/#usage)
+* [Optimizing subgroup levels](https://wlandau.github.io/retrogroup/articles/optimization.html)
+* [Sampling benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html)
+* [Optimization benchmarks](https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html)
+* [Prognostic benchmarks](https://wlandau.github.io/retrogroup/articles/prognostic.html)
+
+The vignettes dictate every part of the method from a combination of first principles and explicitly cited sources.
+Together, they form a complete specification of all the methods and algorithms implemented in the package, with the exception of `retrogroup:::analysis_fit()`, which is already specified by @efron1977 and tested extensively in `tests/testthat/test-analysis_fit.R` against `survival::coxph(ties = "efron")`, tests thoroughly reviewed by the human author.
+Using the vignettes and @efron1977 as guides, Claude Opus 5.5 with Claude Code version 2.1.326 implemented the remaining functions, function documentation pages, and tests of the package, which were then carefully reviewed by the human author for correctness and consistency.
+The human author takes full responsibility for the correctness and consistency of the statistical methodology and its implementation.
+
+## Citation
+
+```{r, comment = NA_character_, warning = FALSE}
+citation("targets")
+```
+
+## References

@@ -15,8 +15,11 @@
 #'   may have the same name as a column of `patient`.
 #'
 #'   The sampled number of patients in each subgroup level is not
-#'   guaranteed to equal the published number of patients in `summary`.
-#'   Use [group_sample_constrained()] to preserve the published counts.
+#'   guaranteed to equal the assumed number of patients in `summary`.
+#'   Use [group_sample_constrained()] to preserve the assumed counts.
+#'
+#'   `vignette("prognostic", package = "retrogroup")` examines the
+#'   prognostic information of reconstructed subgroups.
 #'
 #'   Sampling uses R's random number generator. Call [set.seed()]
 #'   beforehand for reproducible results.
@@ -40,8 +43,8 @@
 #'     variable = "variable",
 #'     level = "level",
 #'     patients = "patients",
-#'     log_hazard_ratio = "log_hazard_ratio",
-#'     standard_error = "standard_error"
+#'     events = "events",
+#'     hazard_ratio = "hazard_ratio"
 #'   )
 #'   set.seed(0)
 #'   sample <- group_sample_unconstrained(patient, summary)

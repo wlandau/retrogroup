@@ -4,25 +4,34 @@
 #' @description Sample a level of each subgroup variable for each patient
 #'   from the posterior probabilities estimated by [group_analysis_probability()],
 #'   such that the number of patients in each subgroup level equals the
-#'   published number of patients in `summary`.
+#'   assumed number of patients in `summary`.
 #' @details `group_sample_constrained()` implements the
 #'   "Constrained sampling" section of
 #'   `vignette("sampling", package = "retrogroup")`. For each subgroup
 #'   variable, it iterates through a random permutation of patients and
 #'   draws the level of each patient from a categorical distribution with
 #'   probabilities proportional to the \eqn{p_{ik}} from
-#'   [group_analysis_probability()], restricted to the subgroup levels that have
-#'   not yet reached their published counts. All the requirements of
+#'   [group_analysis_probability()], restricted to the subgroup levels that
+#'   have not yet reached their assumed counts. All the requirements of
 #'   [group_analysis_probability()] on `patient` and `summary` apply. In addition,
 #'   no subgroup variable in `summary` may have the same name as a column
 #'   of `patient`.
 #'
 #'   The sampled number of patients in each subgroup level always equals
-#'   the published number of patients in `summary`. However, the result
-#'   is only an approximate draw from independent categorical
+#'   `summary$patients`. However, the result is only an approximate draw from independent categorical
 #'   distributions conditional on those counts. Use
 #'   [group_sample_unconstrained()] for independent draws without the
 #'   count constraint.
+#'
+#'   The sampled number of events in each subgroup level is not guaranteed
+#'   to equal `summary$events`. The event counts enter only through the
+#'   estimated prognostic effects of [group_analysis_probability()], and
+#'   the loss functions of [group_optimize_constrained()] and
+#'   [group_optimize_unconstrained()] target hazard ratios only.
+#'   `vignette("prognostic", package = "retrogroup")` examines the
+#'   prognostic information of reconstructed subgroups.
+#'   The statistician who uses the sampled data in an analysis is
+#'   responsible for the consequences.
 #'
 #'   Sampling uses R's random number generator. Call [set.seed()]
 #'   beforehand for reproducible results.
@@ -46,8 +55,8 @@
 #'     variable = "variable",
 #'     level = "level",
 #'     patients = "patients",
-#'     log_hazard_ratio = "log_hazard_ratio",
-#'     standard_error = "standard_error"
+#'     events = "events",
+#'     hazard_ratio = "hazard_ratio"
 #'   )
 #'   set.seed(0)
 #'   sample <- group_sample_constrained(patient, summary)
@@ -61,11 +70,11 @@ group_sample_constrained <- function(patient, summary) {
   labels <- lapply(variables, \(variable) {
     rows <- summary$variable == variable
     levels <- summary$level[rows]
-    n <- summary$patients[rows]
-    factor(
-      levels[sample_constrained_variable(probability[[variable]], n)],
-      levels = levels
+    index <- sample_constrained_variable(
+      p = probability[[variable]],
+      n = summary$patients[rows]
     )
+    factor(levels[index], levels = levels)
   })
   names(labels) <- variables
   tibble::as_tibble(c(as.list(patient), labels))
@@ -80,13 +89,15 @@ group_sample_constrained <- function(patient, summary) {
 #'   variable, with one row per patient and one column per level.
 #'   Each row sums to 1, and every element is strictly positive.
 #' @param n Integer vector with one element per column of `p`: the
-#'   published number of patients in each level. Must sum to `nrow(p)`.
+#'   assumed number of patients in each level. Must sum to `nrow(p)`.
 #' @examples
 #'   p <- matrix(c(0.9, 0.1, 0.5, 0.5, 0.2, 0.8), ncol = 2, byrow = TRUE)
 #'   colnames(p) <- c("female", "male")
 #'   p
 #'   sample_constrained_variable(p, n = c(1L, 2L))
 sample_constrained_variable <- function(p, n) {
+  # Since sum(n) = nrow(p), the remaining slots always equal the number of
+  # unassigned patients, so some level always has room.
   remaining <- as.integer(n)
   index <- integer(nrow(p))
   u <- stats::runif(nrow(p))

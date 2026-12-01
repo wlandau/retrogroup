@@ -7,8 +7,8 @@
 group_optimize_constrained(
   patient,
   summary,
-  iterations = 1000L,
-  tolerance = 1e-06
+  iterations = 10000L,
+  tolerance = 0.001
 )
 }
 \arguments{
@@ -18,68 +18,84 @@ group_optimize_constrained(
 \item{summary}{Summary subgroup statistics, the output of
 \code{\link[=group_data_summary]{group_data_summary()}}.}
 
-\item{iterations}{Non-negative whole number, the maximum number of
+\item{iterations}{Non-negative integer, the maximum number of
 iterations for each subgroup variable. Each iteration draws one pair
 of patients and fits two Cox models.}
 
-\item{tolerance}{Non-negative number. The search for each subgroup
-variable stops when the loss \eqn{\Delta(x)} falls below \code{tolerance}.
-The loss is a sum of squares, so the default of \code{1e-6} stops when the
-observed and published statistics agree to roughly \code{1e-3}.}
+\item{tolerance}{Non-negative number on the linear (natural) scale of
+the hazard ratio, not the log scale. The search for each subgroup
+variable stops when the loss \eqn{\Delta} falls below \code{tolerance}.
+Because \eqn{\Delta} is the Euclidean distance between the observed
+and assumed hazard ratios themselves, a loss below \code{tolerance}
+guarantees that the observed hazard ratio of every subgroup level is
+within \code{tolerance} of its assumed value.
+The default of \code{1e-3} is much finer than the two decimal places
+hazard ratios are usually published with. However, a small
+\code{tolerance} may be unreachable, in which case the search runs for all
+\code{iterations}. Larger values such as \code{1e-2} give faster but coarser
+fits.}
 }
 \value{
 A tibble with the same rows and columns as \code{patient}, in the
 same order. Each subgroup column is a factor of the optimized
 levels whose levels are those of the subgroup variable in
 \code{summary$level}, in the same order. The number of patients in each
-level equals the published number of patients in \code{summary}. All other
-columns are unchanged.
+level equals \code{summary$patients}. All other columns are unchanged.
 }
 \description{
 Refine sampled subgroup levels so that the subgroup
-statistics observed in the data match the published subgroup
-statistics in \code{summary}, while preserving the published number of
+statistics observed in the data match the assumed subgroup
+statistics in \code{summary}, while preserving the assumed number of
 patients in each subgroup level.
 }
 \details{
 \code{group_optimize_constrained()} implements the
 "Optimization for constrained sampling" section of
 \code{vignette("optimization", package = "retrogroup")}, separately for each
-subgroup variable. The loss \eqn{\Delta(x)} is the same as in
-\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}}: the squared Euclidean distance
-between the observed and published log hazard ratios, plus the squared
-distance between the observed and published standard errors for the
-subgroup levels whose \code{standard_error} in \code{summary} is not \code{NA}. The
-observed statistics come from a Cox proportional hazards model of each
+subgroup variable. The loss \eqn{\Delta} is the same as in
+\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}}: the Euclidean distance between the
+observed and assumed hazard ratios. The observed hazard ratios come
+from a Cox proportional hazards model of each
 subgroup level with treatment as the only covariate, as in
 \code{\link[survival:coxph]{survival::coxph()}}. If the model cannot be fit for some subgroup
 level, for example because one of its arms has no events, the loss is
 infinite.
 
-Each iteration draws a pair of patients \eqn{(i, j)} uniformly at
-random from the pairs with \eqn{x_i \ne x_j} and swaps their subgroup
-levels if the swap reduces the loss. Otherwise, the subgroup levels
-stay the same, so the loss never increases. The search for each
-subgroup variable stops when the loss falls below \code{tolerance} or after
-\code{iterations} iterations, whichever comes first. If the loss of any
-subgroup variable is still at least \code{tolerance} after \code{iterations}
-iterations, \code{group_optimize_constrained()} throws a warning of class
+Each iteration takes a swap step, as defined in the "Moves" section of
+the vignette. A swap step draws a pair of patients \eqn{(i, j)}
+uniformly at random from the pairs with \eqn{x_i \ne x_j} and
+exchanges their subgroup levels if the exchange reduces the loss.
+Otherwise, the subgroup levels stay the same, so the loss never
+increases. If no such pair exists,
+no swap is possible and the subgroup levels are returned unchanged.
+The search for each subgroup variable stops when the loss falls below
+\code{tolerance} or after \code{iterations} iterations,
+whichever comes first. If the loss of any subgroup variable is still
+at least \code{tolerance} after \code{iterations} iterations,
+\code{group_optimize_constrained()} throws a warning of class
 \code{"retrogroup_warning"} that lists those subgroup variables and their
 final losses.
 
 The search is greedy, so it may settle in a local minimum. Swaps
 preserve the number of patients in each subgroup level, so the
-optimized counts equal the published number of patients in \code{summary}.
+optimized counts equal \code{summary$patients}.
 Use \code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} on the output of
 \code{\link[=group_sample_unconstrained]{group_sample_unconstrained()}} to optimize without the count
 constraint.
+
+The loss targets hazard ratios only, so the number of events in each
+subgroup level is not guaranteed to equal \code{summary$events}.
+\code{vignette("prognostic", package = "retrogroup")} examines the
+prognostic information of reconstructed subgroups. The statistician
+who uses the optimized data in an analysis, for example for covariate
+adjustment, is responsible for the consequences.
 
 In addition to the requirements of \code{\link[=group_analysis_probability]{group_analysis_probability()}},
 \code{patient} must have one column per subgroup variable in \code{summary},
 named after the subgroup variable, with no missing values and only the
 levels of that subgroup variable in \code{summary}. The number of patients
-in each subgroup level of these columns must equal the published
-number of patients in \code{summary}. The output of
+in each subgroup level of these columns must equal
+\code{summary$patients}. The output of
 \code{\link[=group_sample_constrained]{group_sample_constrained()}} satisfies these requirements. These
 columns are the starting subgroup levels, and all other columns of
 \code{patient} are returned unchanged.
@@ -100,8 +116,8 @@ beforehand for reproducible results.
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   summary <- summary[summary$variable == "age", ]
   set.seed(0)
@@ -109,7 +125,7 @@ beforehand for reproducible results.
   optimized <- group_optimize_constrained(
     sample,
     summary,
-    tolerance = 1e-4,
+    tolerance = 1e-2,
     iterations = 500L
   )
   summary

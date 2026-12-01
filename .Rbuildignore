@@ -27,7 +27,7 @@
 ^dump\.rdb$
 ^CODE_OF_CONDUCT.md$
 ^codemeta\.json$
-^CONTRIBUTING.md$
+^CONTRIBUTING\.md$
 ^pkgdown$
 ^README\.md$
 ^README\.Rmd$
@@ -41,4 +41,10 @@
 ^vignettes/.*_files$
 ^vignettes/.*\.Rmd\.source$
 ^vignettes/render\.R$
-^SECURITY\.md$
+^vignettes/benchmarks\.R$
+^profiling$
+^src/.*\.o$
+^src/.*\.so$
+^src/.*\.dll$
+^src/.*\.gcda$
+^src/.*\.gcno$
