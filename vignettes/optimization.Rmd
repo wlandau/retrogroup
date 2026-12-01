@@ -33,7 +33,7 @@ The sections below define the loss function, the two moves, the two methods, and
 
 ## Loss function
 
-The loss function measures the distance between the assumed subgroup hazard ratios and the hazard ratios observed under the current subgroup levels $x_1, \ldots, x_n$.
+The loss function measures the distance between the assumed subgroup hazard ratios and event fractions and those observed under the current subgroup levels $x_1, \ldots, x_n$.
 
 For the hazard ratio of subgroup level $k$, we fit a Cox proportional hazards model to the patients currently assigned to that level, $\{i : x_i = k\}$, with treatment $z_i$ as the only covariate.
 The model is fit by partial likelihood, which leaves the baseline hazard unspecified [@cox1972; @cox1975].
@@ -41,18 +41,20 @@ Tied event times use the approximation of @efron1977, which @therneau2022validat
 If the partial likelihood has no finite maximum, for example because one arm of level $k$ has no events, then $\hat{\beta}_k$ is undefined and the loss is infinite.
 Let $\hat{\beta}_k$ be the estimated log hazard ratio of treatment versus control, and let $\beta_k$ be the assumed log hazard ratio for subgroup level $k$ from `vignette("framing", package = "retrogroup")`.
 
-The loss is the Euclidean distance between the observed and assumed hazard ratios:
+Let $\hat{f}_k := \frac{1}{n_k} \sum_{i = 1}^n I(x_i = k) d_i$ be the observed number of events in level $k$ divided by the assumed number of patients $n_k$, and let $f_k := e_k / n_k$ be the assumed event fraction.
+
+The loss is the Euclidean distance between the observed and assumed hazard ratios and event fractions:
 
 $$
-\Delta := \sqrt{\sum_{k = 1}^K \left( \exp \left (\hat{\beta}_k\right) - \exp \left (\beta_k\right) \right)^2}
+\Delta := \sqrt{\sum_{k = 1}^K \left( \exp \left (\hat{\beta}_k\right) - \exp \left (\beta_k\right) \right)^2 + \sum_{k = 1}^K \left( \hat{f}_k - f_k \right)^2}
 $$
 
-Both $\hat{\beta}_k$ and $\Delta$ depend on the current subgroup levels and change as the search proceeds.
+$\hat{\beta}_k$, $\hat{f}_k$, and $\Delta$ depend on the current subgroup levels and change as the search proceeds.
 
-The loss does not steer the observed number of patients or the observed number of events in each level.
+The event fraction terms are a soft constraint: they steer the observed event counts toward $e_k$ without forcing them to match.
 Under unconstrained sampling, the observed number of patients in level $k$ can drift away from $n_k$ during the search.
 Under constrained sampling, swaps keep it at $n_k$.
-The square root puts the loss, and therefore the user-specified tolerance, on the same scale as the hazard ratios.
+The square root puts the loss, and therefore the user-specified tolerance, on the same scale as the hazard ratios and event fractions.
 
 If the model cannot be fit for some subgroup level, for example because the level is empty or one of its arms has no events, we set $\Delta = \infty$.
 

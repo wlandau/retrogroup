@@ -69,7 +69,7 @@ Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("r
 
 `vignette("estimates", package = "retrogroup")` estimates a prognostic effect for each subgroup level from the assumed event counts, and `vignette("sampling", package = "retrogroup")` samples subgroups from the model in `vignette("model", package = "retrogroup")`, which includes these effects.
 So the prognostic hazard ratios of sampled datasets should move away from 1 toward those of the true subgroups.
-The loss function in `vignette("optimization", package = "retrogroup")` targets hazard ratios only, so we make no prediction about optimized datasets.
+The loss function in `vignette("optimization", package = "retrogroup")` steers the event counts only softly, so we make no prediction about optimized datasets.
 This vignette checks by simulation how well sampled and optimized datasets recover the prognostic hazard ratios of the true subgroups.
 
 ## Method

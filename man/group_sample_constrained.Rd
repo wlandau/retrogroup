@@ -50,7 +50,7 @@ The sampled number of events in each subgroup level is not guaranteed
 to equal \code{summary$events}. The event counts enter only through the
 estimated prognostic effects of \code{\link[=group_analysis_probability]{group_analysis_probability()}}, and
 the loss functions of \code{\link[=group_optimize_constrained]{group_optimize_constrained()}} and
-\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} target hazard ratios only.
+\code{\link[=group_optimize_unconstrained]{group_optimize_unconstrained()}} steer them only softly.
 \code{vignette("prognostic", package = "retrogroup")} examines the
 prognostic information of reconstructed subgroups.
 The statistician who uses the sampled data in an analysis is

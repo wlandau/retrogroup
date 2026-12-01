@@ -8,10 +8,14 @@
 #'   "Optimization for unconstrained sampling" section of
 #'   `vignette("optimization", package = "retrogroup")`, separately for each
 #'   subgroup variable. The loss \eqn{\Delta} is the Euclidean
-#'   distance between the observed and assumed hazard ratios of the levels
-#'   of the subgroup variable, as defined in the "Loss function" section of
-#'   that vignette. The loss does not steer the number of patients or the
-#'   number of events in each level. The observed hazard ratios come from a Cox proportional hazards
+#'   distance between the observed and assumed hazard ratios and event
+#'   fractions of the levels of the subgroup variable, as defined in the
+#'   "Loss function" section of that vignette. The event fraction of a
+#'   level is its number of events divided by its assumed number of
+#'   patients in `summary$patients`, and the assumed event fraction is
+#'   `summary$events / summary$patients`. The event fraction terms are a
+#'   soft constraint: they steer the event counts toward `summary$events`
+#'   without forcing them to match. The observed hazard ratios come from a Cox proportional hazards
 #'   model of each subgroup level with treatment as the only
 #'   covariate, as in [survival::coxph()]. If the model cannot be fit for
 #'   some subgroup level, for example because the level is empty or one of
@@ -66,14 +70,17 @@
 #'   iterations for each subgroup variable. A flip step fits one Cox model
 #'   per subgroup level, and a swap step fits two Cox models.
 #' @param tolerance Non-negative number on the linear (natural) scale of
-#'   the hazard ratio, not the log scale. The search for each subgroup
-#'   variable stops when the loss \eqn{\Delta} falls below `tolerance`.
-#'   Because \eqn{\Delta} is the Euclidean distance between the observed
-#'   and assumed hazard ratios themselves, a loss below `tolerance`
-#'   guarantees that the observed hazard ratio of every subgroup level is
-#'   within `tolerance` of its assumed value.
+#'   the hazard ratio, not the log scale, and on the scale of the event
+#'   fractions. The search for each subgroup variable stops when the loss
+#'   \eqn{\Delta} falls below `tolerance`. Because \eqn{\Delta} is the
+#'   Euclidean distance between the observed and assumed hazard ratios
+#'   and event fractions themselves, a loss below `tolerance` guarantees
+#'   that the observed hazard ratio and event fraction of every subgroup
+#'   level are within `tolerance` of their assumed values.
 #'   The default of `1e-3` is much finer than the two decimal places
-#'   hazard ratios are usually published with. However, a small
+#'   hazard ratios are usually published with. However, the event fraction
+#'   of level \eqn{k} moves in steps of \eqn{1 / n_k}, and the hazard ratio
+#'   and event fraction terms may pull in different directions, so a small
 #'   `tolerance` may be unreachable, in which case the search runs for all
 #'   `iterations`. Larger values such as `1e-2` give faster but coarser
 #'   fits.
@@ -125,6 +132,8 @@ group_optimize_unconstrained <- function(
       t = patient$time,
       d = patient$event,
       hazard_ratio = summary$hazard_ratio[rows],
+      patients = summary$patients[rows],
+      events = summary$events[rows],
       iterations = iterations,
       tolerance = tolerance
     )
@@ -147,9 +156,11 @@ group_optimize_unconstrained <- function(
 #' @param t Numeric vector, time of each patient.
 #' @param d Integer vector, event indicator of each patient.
 #' @param hazard_ratio Numeric vector, assumed hazard ratio of each level.
+#' @param patients Integer vector, assumed number of patients of each level.
+#' @param events Integer vector, assumed number of events of each level.
 #' @param iterations Maximum number of iterations.
 #' @param tolerance Loss tolerance on the linear scale of the hazard
-#'   ratios.
+#'   ratios and on the scale of the event fractions.
 #' @examples
 #'   patient <- group_data_patient(
 #'     group_example_patient(),
@@ -167,6 +178,8 @@ group_optimize_unconstrained <- function(
 #'     t = patient$time,
 #'     d = patient$event,
 #'     hazard_ratio = sex$hazard_ratio,
+#'     patients = sex$patients,
+#'     events = sex$events,
 #'     iterations = 20,
 #'     tolerance = 1e-3
 #'   )
@@ -178,10 +191,12 @@ optimize_unconstrained_variable <- function(
   t,
   d,
   hazard_ratio,
+  patients,
+  events,
   iterations,
   tolerance
 ) {
-  problem <- optimize_problem(z, t, d, hazard_ratio)
+  problem <- optimize_problem(z, t, d, hazard_ratio, patients, events)
   # Loss terms of x, one per subgroup level, and the loss Delta.
   terms <- optimize_loss_terms(x, problem)
   loss <- sqrt(sum(terms))

@@ -96,12 +96,21 @@ test_that("group_optimize_unconstrained() handles factor levels in patient", {
   expect_identical(x, y)
 })
 
-test_that("optimize_loss_term() is the squared hazard ratio error", {
-  term <- retrogroup:::optimize_loss_term
-  expect_equal(term(log(1.5), 1.2), 0.09)
-  expect_equal(term(log(1.2), 1.2), 0)
-  expect_equal(term(0, 1), 0)
-  expect_identical(term(NA_real_, 1.2), Inf)
+test_that("optimize_loss_term() is the squared hazard ratio and event fraction error", {
+  term <- function(fit, observed, hazard_ratio) {
+    retrogroup:::optimize_loss_term(
+      fit,
+      observed,
+      hazard_ratio,
+      patients = 10L,
+      events = 4L
+    )
+  }
+  expect_equal(term(log(1.5), 4L, 1.2), 0.09)
+  expect_equal(term(log(1.2), 6L, 1.2), 0.04)
+  expect_equal(term(log(1.5), 1L, 1.2), 0.09 + 0.09)
+  expect_equal(term(log(1.2), 4L, 1.2), 0)
+  expect_identical(term(NA_real_, 4L, 1.2), Inf)
 })
 
 test_that("optimize_loss_terms() matches the reference loss", {
@@ -117,7 +126,9 @@ test_that("optimize_loss_terms() matches the reference loss", {
         z = sample$treatment,
         t = sample$time,
         d = sample$event,
-        hazard_ratio = summary$hazard_ratio[rows]
+        hazard_ratio = summary$hazard_ratio[rows],
+        patients = summary$patients[rows],
+        events = summary$events[rows]
       )
     )
     expect_equal(
@@ -137,7 +148,9 @@ test_that("optimize_unconstrained_variable() never increases the loss", {
     z = patient$treatment,
     t = patient$time,
     d = patient$event,
-    hazard_ratio = hazard_ratio
+    hazard_ratio = hazard_ratio,
+    patients = c(3L, 3L),
+    events = c(2L, 2L)
   )
   problem <- do.call(retrogroup:::optimize_problem, args)
   loss <- function(index) {
@@ -173,6 +186,8 @@ test_that("optimize_unconstrained_variable() takes both flips and swaps", {
       t = patient$time,
       d = patient$event,
       hazard_ratio = summary$hazard_ratio,
+      patients = summary$patients,
+      events = summary$events,
       iterations = 1L,
       tolerance = 0
     )
@@ -199,6 +214,8 @@ test_that("optimize_unconstrained_variable() flips when no swap is possible", {
     t = patient$time,
     d = patient$event,
     hazard_ratio = 1,
+    patients = nrow(patient),
+    events = sum(patient$event),
     iterations = 10L,
     tolerance = 0
   )
@@ -274,7 +291,7 @@ test_that("warn_optimize_tolerance() only lists unconverged variables", {
   expect_match(message, "\"node4\" = ", fixed = TRUE)
   expect_false(grepl("\"sex\"", message, fixed = TRUE))
   expect_match(message, "hazard ratios on the linear scale", fixed = TRUE)
-  expect_false(grepl("event fraction", message, fixed = TRUE))
+  expect_match(message, "event fractions", fixed = TRUE)
   expect_no_warning(
     retrogroup:::warn_optimize_tolerance(c(age = 1e-8), 10L, 1e-6)
   )
@@ -285,19 +302,45 @@ test_that("both optimizers default to tolerance = 1e-3", {
   expect_identical(formals(group_optimize_constrained)$tolerance, 1e-3)
 })
 
-test_that("a loss below tolerance bounds every hazard ratio error", {
+test_that("a loss below tolerance bounds every hazard ratio and event fraction error", {
   set.seed(0)
   for (rep in seq_len(100L)) {
     observed <- exp(rnorm(4L, sd = 0.5))
     assumed <- exp(rnorm(4L, sd = 0.5))
+    patients <- sample(10:100, 4L)
+    events <- vapply(patients, \(n) sample.int(n, 1L), integer(1L))
+    observed_events <- vapply(patients, \(n) sample.int(n, 1L), integer(1L))
     terms <- vapply(
       seq_along(observed),
-      \(k) retrogroup:::optimize_loss_term(log(observed[k]), assumed[k]),
+      \(k) {
+        retrogroup:::optimize_loss_term(
+          log(observed[k]),
+          observed_events[k],
+          assumed[k],
+          patients[k],
+          events[k]
+        )
+      },
       numeric(1L)
     )
     loss <- sqrt(sum(terms))
     expect_true(all(abs(observed - assumed) <= loss))
+    expect_true(all(abs(observed_events - events) / patients <= loss))
   }
+})
+
+test_that("group_optimize_constrained() steers the event counts", {
+  data <- probability_example()
+  summary <- data$summary[data$summary$variable == "node4", ]
+  error <- function(patient) {
+    observed <- tapply(patient$event, patient$node4, sum)
+    sum(abs(observed - summary$events))
+  }
+  set.seed(0)
+  sample <- group_sample_constrained(data$patient, summary)
+  optimized <- suppressWarnings(group_optimize_constrained(sample, summary))
+  expect_lte(error(optimized), error(sample))
+  expect_lte(error(optimized), 1)
 })
 
 test_that("group_optimize_unconstrained() validates its arguments", {

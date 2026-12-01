@@ -1,6 +1,6 @@
 # retrogroup development version
 
-
+* The optimization loss again includes event fraction terms, which softly steer the event counts of each subgroup level toward `summary$events`.
 
 # retrogroup 0.0.3
 

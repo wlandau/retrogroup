@@ -23,14 +23,17 @@ iterations for each subgroup variable. A flip step fits one Cox model
 per subgroup level, and a swap step fits two Cox models.}
 
 \item{tolerance}{Non-negative number on the linear (natural) scale of
-the hazard ratio, not the log scale. The search for each subgroup
-variable stops when the loss \eqn{\Delta} falls below \code{tolerance}.
-Because \eqn{\Delta} is the Euclidean distance between the observed
-and assumed hazard ratios themselves, a loss below \code{tolerance}
-guarantees that the observed hazard ratio of every subgroup level is
-within \code{tolerance} of its assumed value.
+the hazard ratio, not the log scale, and on the scale of the event
+fractions. The search for each subgroup variable stops when the loss
+\eqn{\Delta} falls below \code{tolerance}. Because \eqn{\Delta} is the
+Euclidean distance between the observed and assumed hazard ratios
+and event fractions themselves, a loss below \code{tolerance} guarantees
+that the observed hazard ratio and event fraction of every subgroup
+level are within \code{tolerance} of their assumed values.
 The default of \code{1e-3} is much finer than the two decimal places
-hazard ratios are usually published with. However, a small
+hazard ratios are usually published with. However, the event fraction
+of level \eqn{k} moves in steps of \eqn{1 / n_k}, and the hazard ratio
+and event fraction terms may pull in different directions, so a small
 \code{tolerance} may be unreachable, in which case the search runs for all
 \code{iterations}. Larger values such as \code{1e-2} give faster but coarser
 fits.}
@@ -51,10 +54,14 @@ statistics in \code{summary}. Patient counts are not preserved.
 "Optimization for unconstrained sampling" section of
 \code{vignette("optimization", package = "retrogroup")}, separately for each
 subgroup variable. The loss \eqn{\Delta} is the Euclidean
-distance between the observed and assumed hazard ratios of the levels
-of the subgroup variable, as defined in the "Loss function" section of
-that vignette. The loss does not steer the number of patients or the
-number of events in each level. The observed hazard ratios come from a Cox proportional hazards
+distance between the observed and assumed hazard ratios and event
+fractions of the levels of the subgroup variable, as defined in the
+"Loss function" section of that vignette. The event fraction of a
+level is its number of events divided by its assumed number of
+patients in \code{summary$patients}, and the assumed event fraction is
+\code{summary$events / summary$patients}. The event fraction terms are a
+soft constraint: they steer the event counts toward \code{summary$events}
+without forcing them to match. The observed hazard ratios come from a Cox proportional hazards
 model of each subgroup level with treatment as the only
 covariate, as in \code{\link[survival:coxph]{survival::coxph()}}. If the model cannot be fit for
 some subgroup level, for example because the level is empty or one of

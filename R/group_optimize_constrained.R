@@ -10,7 +10,7 @@
 #'   `vignette("optimization", package = "retrogroup")`, separately for each
 #'   subgroup variable. The loss \eqn{\Delta} is the same as in
 #'   [group_optimize_unconstrained()]: the Euclidean distance between the
-#'   observed and assumed hazard ratios. The observed hazard ratios come
+#'   observed and assumed hazard ratios and event fractions. The observed hazard ratios come
 #'   from a Cox proportional hazards model of each
 #'   subgroup level with treatment as the only covariate, as in
 #'   [survival::coxph()]. If the model cannot be fit for some subgroup
@@ -39,8 +39,9 @@
 #'   [group_sample_unconstrained()] to optimize without the count
 #'   constraint.
 #'
-#'   The loss targets hazard ratios only, so the number of events in each
-#'   subgroup level is not guaranteed to equal `summary$events`.
+#'   The event fraction terms of the loss are a soft constraint, so the
+#'   number of events in each subgroup level is not guaranteed to equal
+#'   `summary$events`.
 #'   `vignette("prognostic", package = "retrogroup")` examines the
 #'   prognostic information of reconstructed subgroups. The statistician
 #'   who uses the optimized data in an analysis, for example for covariate
@@ -116,6 +117,8 @@ group_optimize_constrained <- function(
       t = patient$time,
       d = patient$event,
       hazard_ratio = summary$hazard_ratio[rows],
+      patients = summary$patients[rows],
+      events = summary$events[rows],
       iterations = iterations,
       tolerance = tolerance
     )
@@ -151,6 +154,8 @@ group_optimize_constrained <- function(
 #'     t = patient$time,
 #'     d = patient$event,
 #'     hazard_ratio = sex$hazard_ratio,
+#'     patients = sex$patients,
+#'     events = sex$events,
 #'     iterations = 20,
 #'     tolerance = 1e-3
 #'   )
@@ -162,10 +167,12 @@ optimize_constrained_variable <- function(
   t,
   d,
   hazard_ratio,
+  patients,
+  events,
   iterations,
   tolerance
 ) {
-  problem <- optimize_problem(z, t, d, hazard_ratio)
+  problem <- optimize_problem(z, t, d, hazard_ratio, patients, events)
   # Loss terms of x, one per subgroup level, and the loss Delta.
   terms <- optimize_loss_terms(x, problem)
   loss <- sqrt(sum(terms))

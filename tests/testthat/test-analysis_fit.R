@@ -381,7 +381,9 @@ test_that("the masked fit of the optimizers equals analysis_fit()", {
     z = data$treatment,
     t = data$time,
     d = data$event,
-    hazard_ratio = 1
+    hazard_ratio = 1,
+    patients = nrow(data),
+    events = sum(data$event)
   )
   set.seed(4)
   for (rep in seq_len(200L)) {
