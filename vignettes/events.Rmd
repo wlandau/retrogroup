@@ -23,31 +23,33 @@ The methods in this package assume the subgroup-level event counts $e_1, \ldots,
 `retrogroup` uses these event counts to estimate prognostic effects for the model used to sample subgroup levels (see 
 `vignette("estimates", package = "retrogroup")`).
 However, these counts are not always published in the literature.
-This appendix vignette defines a method for approximating them using assumed subgroup-level hazard ratios and their confidence bounds, implemented in the `group_data_events()` function.
+This appendix vignette defines a method for approximating them using two-sided confidence intervals of the subgroup level hazard ratios, implemented in the `group_data_events()` function.
 Notation follows `vignette("framing", package = "retrogroup")`.
 
 The method takes the following as input:
 
-1. The assumed hazard ratio $\exp(\beta_k)$ for each level $k = 1, \ldots, K$.
-2. $b_k$, either the upper or lower bound of a two-sided confidence interval for $\exp(\beta_k)$, for each level $k = 1, \ldots, K$.
-3. The confidence level $1 - \alpha$ of the two-sided confidence interval.
+1. $\beta_k$, the log hazard ratio of subgroup level $k$ ($k = 1, \ldots, K$).
+2. $(b_k^-, b_k^+)$, a two-sided confidence interval for the hazard ratio $\exp(\beta_k)$, for each subgroup level $k = 1, \ldots, K$.
+3. The confidence level $1 - \alpha$ of the two-sided confidence interval above.
 4. The treatment assignments $z_i$ for each patient $i = 1, \ldots, n$.
 5. The event indicator $d_i$ for each patient $i = 1, \ldots, n$.
 6. The subgroup sample sizes $n_1, \ldots, n_K$.
 
-We assume the confidence interval is a Wald interval that is symmetric on the log scale, as is standard for hazard ratios from a Cox model.
-Then we can log-transform $b_k$ to obtain an analogous confidence bound for the log hazard ratio $\beta_k$:
+
+Because $(b_k^-, b_k^+)$ is a $1 - \alpha$ confidence interval for $\exp(\beta_k)$, the interval $(\log(b_k^-), \log(b_k^+))$ is a $1 - \alpha$ confidence interval for $\beta_k$.
+We assume $(b_k^-, b_k^+)$ is a Wald confidence interval and thus $(\log(b_k^-), \log(b_k^+))$ is symmetric on the log scale, as is standard for hazard ratios from a Cox model.
+In terms of the standard error $\sigma_k$ of $\beta_k$:
 
 $$
-\log(b_k) = \beta_k \pm c \sigma_k
+\log(b_k^-) = \beta_k - c \sigma_k \qquad \qquad
+\log(b_k^+) = \beta_k + c \sigma_k
 $$
 
-where $c := \Phi^{-1}(1 - \alpha / 2)$ is the $(1 - \alpha/2)$ quantile of the standard normal distribution and $\sigma_k$ is the standard error of the log hazard ratio estimate.
-The sign is positive if $b_k$ is the upper bound and negative if $b_k$ is the lower bound.
-The variance $\sigma_k^2$ can be expressed as:
+where $c := \Phi^{-1}(1 - \alpha / 2)$ is the $(1 - \alpha/2)$ quantile of the standard normal distribution.
+The two equations above imply the following expression for the variance $\sigma_k^2$:
 
 $$
-\sigma_k^2 = \frac{\left ( \log(b_k) - \beta_k \right )^2}{c^2}
+\sigma_k^2 = \frac{\left ( \log(b_k^+) - \log(b_k^-) \right )^2}{4c^2}
 $$
 
 Following @parmar1998 and @tierney2007, we use an approximation of the variance $\sigma_k^2$ that goes back to @schoenfeld1983:
@@ -68,14 +70,14 @@ Equating the two expressions for $\sigma_k^2$ and solving for $e_k$, we find:
 
 $$
 \begin{aligned}
-\frac{\left ( \log(b_k) - \beta_k \right )^2}{c^2} &\approx \frac{1}{e_k \bar{z} (1 - \bar{z})}\\
-e_k &\approx \frac{1}{\bar{z} (1 - \bar{z})} \frac{c^2}{\left ( \log(b_k) - \beta_k \right )^2}
+\frac{\left ( \log(b_k^+) - \log(b_k^-) \right )^2}{4c^2} &\approx \frac{1}{e_k \bar{z} (1 - \bar{z})}\\
+e_k &\approx \frac{1}{\bar{z} (1 - \bar{z})} \frac{4c^2}{\left ( \log(b_k^+) - \log(b_k^-) \right )^2}
 \end{aligned}
 $$
 
 The result is approximate for three reasons.
 First, the variance approximation is most accurate when $\beta_k$ is close to 0 and degrades for strong treatment effects.
-Second, the treatment allocation within level $k$ may differ from the overall proportion $\bar{z}$, especially in small subgroups.
+Second, the treatment allocation within level $k$ may differ from the overall proportion $\bar{z}$, especially in small subgroups, if randomization is not stratified within subgroup.
 Third, publications round hazard ratios and confidence bounds, usually to two decimal places, which can change $e_k$ noticeably when the confidence interval is narrow.
 
 These approximate event counts are generally not integers, they do not necessarily sum to the total number of events in the patient-level data, and they may exceed the subgroup sample sizes.
