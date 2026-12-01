@@ -56,7 +56,8 @@ We run two examples:
 
 1. **Colon cancer example.** The 619 patients of `group_example_patient()` with the target hazard ratios of `group_example_summary()`.
    These are real data, so the proportional hazards model behind `group_analysis_probability()` may not hold exactly.
-2. **Simulated example.** Datasets of 10000 patients each, with one subgroup variable of three levels, hazard ratios $(e^{-0.8}, 1, e^{0.5}) \approx (0.449, 1, 1.649)$, and prevalences $(0.3, 0.3, 0.4)$.
+2. **Simulated example.** Datasets of 10000 patients each, with one subgroup variable of three levels, treatment hazard ratios $(e^{-0.8}, 1, e^{0.5}) \approx (0.449, 1, 1.649)$, and prevalences $(0.3, 0.3, 0.4)$.
+   In the control arm, the prognostic hazard ratios of the levels relative to the first level are $(1, e^{-0.5}, e^{0.7}) \approx (1, 0.607, 2.014)$.
    The data-generating model agrees with the model behind `group_analysis_probability()`, so any difference from the targets is due to the samplers.
 
 For `group_sample_constrained()`, the benchmark stops with an error unless the number of patients in each subgroup level of every sampled dataset exactly matches the assumed counts.
@@ -494,14 +495,16 @@ replication <- function(method, data) {
 }
 
 # Simulate a dataset whose true subgroups follow the model behind
-# group_analysis_probability(). Returns the patients without their
+# group_analysis_probability(), with prognostic effects gamma and treatment
+# effects beta on the log hazard scale. Returns the patients without their
 # subgroups and the summary statistics of the true subgroups.
 simulate_dataset <- function(n) {
+  gamma <- c(0, -0.5, 0.7)
   beta <- c(-0.8, 0, 0.5)
   levels <- c("low", "middle", "high")
   treatment <- stats::rbinom(n, 1L, 0.5)
   x <- sample.int(3L, n, replace = TRUE, prob = c(0.3, 0.3, 0.4))
-  event_time <- stats::rexp(n, 0.1 * exp(beta[x] * treatment))
+  event_time <- stats::rexp(n, 0.1 * exp(gamma[x] + beta[x] * treatment))
   censor_time <- stats::runif(n, 0, 20)
   patient <- group_data_patient(
     tibble::tibble(
