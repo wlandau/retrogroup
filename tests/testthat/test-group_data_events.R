@@ -19,43 +19,48 @@ events_example <- function() {
 }
 
 test_that("events_approximate() matches the formula", {
-  hazard_ratio <- c(0.8, 1.2, 0.5)
-  bound <- c(1.1, 1.6, 0.3)
+  lower <- c(0.6, 0.9, 0.3)
+  upper <- c(1.1, 1.6, 0.5)
   proportion <- 0.4
   c <- qnorm(0.975)
-  expected <- c^2 /
-    (proportion * (1 - proportion) * (log(bound) - log(hazard_ratio))^2)
+  expected <- 4 *
+    c^2 /
+    (proportion * (1 - proportion) * (log(upper) - log(lower))^2)
   expect_equal(
-    retrogroup:::events_approximate(hazard_ratio, bound, proportion, 0.95),
+    retrogroup:::events_approximate(lower, upper, proportion, 0.95),
     expected
   )
   expect_equal(
-    retrogroup:::events_approximate(1, exp(c / 10), 0.5, 0.95),
+    retrogroup:::events_approximate(exp(-c / 10), exp(c / 10), 0.5, 0.95),
     400
   )
 })
 
-test_that("events_approximate() gives the same result for either bound", {
-  hazard_ratio <- c(0.8, 1.2)
-  width <- c(0.3, 0.1)
-  lower <- exp(log(hazard_ratio) - width)
-  upper <- exp(log(hazard_ratio) + width)
+test_that("events_approximate() depends only on the width on the log scale", {
+  lower <- c(0.6, 0.9)
+  upper <- c(1.1, 1.6)
+  shift <- c(0.7, -1.3)
   expect_equal(
-    retrogroup:::events_approximate(hazard_ratio, lower, 0.5, 0.95),
-    retrogroup:::events_approximate(hazard_ratio, upper, 0.5, 0.95)
+    retrogroup:::events_approximate(lower, upper, 0.5, 0.95),
+    retrogroup:::events_approximate(
+      exp(log(lower) + shift),
+      exp(log(upper) + shift),
+      0.5,
+      0.95
+    )
   )
 })
 
 test_that("events_approximate() scales with the squared normal quantile", {
-  ratio <- retrogroup:::events_approximate(0.8, 1.1, 0.5, 0.9) /
-    retrogroup:::events_approximate(0.8, 1.1, 0.5, 0.95)
+  ratio <- retrogroup:::events_approximate(0.6, 1.1, 0.5, 0.9) /
+    retrogroup:::events_approximate(0.6, 1.1, 0.5, 0.95)
   expect_equal(ratio, (qnorm(0.95) / qnorm(0.975))^2)
 })
 
 test_that("events_approximate() is close to the true counts of the example", {
   data <- events_example()
   estimate <- retrogroup:::events_approximate(
-    data$data$hazard_ratio,
+    data$data$lower,
     data$data$upper,
     mean(data$patient$treatment),
     0.95
@@ -166,7 +171,12 @@ test_that("events_adjust() rejects impossible totals", {
 
 test_that("group_data_events() returns the structure of group_data_summary()", {
   data <- events_example()
-  out <- group_data_events(data$patient, data$summary, data$data$upper)
+  out <- group_data_events(
+    data$patient,
+    data$summary,
+    data$data$lower,
+    data$data$upper
+  )
   expect_s3_class(out, "tbl_df")
   expect_identical(
     colnames(out),
@@ -197,7 +207,12 @@ test_that("group_data_events() returns the structure of group_data_summary()", {
 
 test_that("group_data_events() reconciles each subgroup variable", {
   data <- events_example()
-  out <- group_data_events(data$patient, data$summary, data$data$lower)
+  out <- group_data_events(
+    data$patient,
+    data$summary,
+    data$data$lower,
+    data$data$upper
+  )
   for (variable in unique(out$variable)) {
     rows <- out$variable == variable
     expect_equal(sum(out$events[rows]), sum(data$patient$event))
@@ -206,33 +221,69 @@ test_that("group_data_events() reconciles each subgroup variable", {
   expect_true(all(abs(out$events - data$data$events) <= 10L))
 })
 
-test_that("group_data_events() is deterministic and uses either bound", {
+test_that("group_data_events() is deterministic", {
   data <- events_example()
-  upper <- group_data_events(data$patient, data$summary, data$data$upper)
   expect_identical(
-    group_data_events(data$patient, data$summary, data$data$upper),
-    upper
+    group_data_events(
+      data$patient,
+      data$summary,
+      data$data$lower,
+      data$data$upper
+    ),
+    group_data_events(
+      data$patient,
+      data$summary,
+      data$data$lower,
+      data$data$upper
+    )
   )
-  even <- seq_len(nrow(data$data)) %% 2L == 0L
-  mixed <- ifelse(even, data$data$lower, data$data$upper)
-  expect_type(
-    group_data_events(data$patient, data$summary, mixed)$events,
-    "integer"
+})
+
+test_that("group_data_events() passes the hazard ratios through unused", {
+  data <- events_example()
+  expected <- group_data_events(
+    data$patient,
+    data$summary,
+    data$data$lower,
+    data$data$upper
   )
+  summary <- data$summary
+  summary$hazard_ratio <- rev(summary$hazard_ratio) * 3
+  out <- group_data_events(
+    data$patient,
+    summary,
+    data$data$lower,
+    data$data$upper
+  )
+  expect_identical(out$events, expected$events)
+  expect_identical(out$hazard_ratio, summary$hazard_ratio)
 })
 
 test_that("group_data_events() honors confidence", {
   data <- events_example()
-  bound <- data$data$upper
   expect_false(identical(
-    group_data_events(data$patient, data$summary, bound, confidence = 0.95),
-    group_data_events(data$patient, data$summary, bound, confidence = 0.9)
+    group_data_events(
+      data$patient,
+      data$summary,
+      data$data$lower,
+      data$data$upper,
+      confidence = 0.95
+    ),
+    group_data_events(
+      data$patient,
+      data$summary,
+      data$data$lower,
+      data$data$upper,
+      confidence = 0.9
+    )
   ))
 })
 
 test_that("group_data_events() ignores the events in summary", {
   data <- events_example()
-  expected <- group_data_events(data$patient, data$summary, data$data$upper)
+  lower <- data$data$lower
+  upper <- data$data$upper
+  expected <- group_data_events(data$patient, data$summary, lower, upper)
   valid <- group_data_summary(
     data$data,
     variable = "variable",
@@ -242,54 +293,63 @@ test_that("group_data_events() ignores the events in summary", {
     hazard_ratio = "hazard_ratio"
   )
   expect_identical(
-    group_data_events(data$patient, valid, data$data$upper),
+    group_data_events(data$patient, valid, lower, upper),
     expected
   )
   invalid <- data$summary
   invalid$events <- c(0L, 1000L, 3L, -1L, 2.5, NA)
   expect_identical(
-    group_data_events(data$patient, invalid, data$data$upper),
+    group_data_events(data$patient, invalid, lower, upper),
     expected
   )
   missing <- data$summary[, setdiff(colnames(data$summary), "events")]
   expect_identical(
-    group_data_events(data$patient, missing, data$data$upper),
+    group_data_events(data$patient, missing, lower, upper),
     expected
   )
 })
 
-test_that("group_data_events() validates bound", {
+test_that("group_data_events() validates lower and upper", {
   data <- events_example()
-  bound <- data$data$upper
-  for (bad in list(bound[-1L], as.character(bound), NULL)) {
-    expect_error(
-      group_data_events(data$patient, data$summary, bad),
-      "one element per row of summary",
-      class = "retrogroup_error"
-    )
+  bounds <- list(lower = data$data$lower, upper = data$data$upper)
+  call <- function(name, value) {
+    args <- bounds
+    args[name] <- list(value)
+    group_data_events(data$patient, data$summary, args$lower, args$upper)
   }
-  for (value in c(NA, Inf)) {
-    bad <- bound
-    bad[2L] <- value
-    expect_error(
-      group_data_events(data$patient, data$summary, bad),
-      "finite",
-      class = "retrogroup_error"
-    )
+  for (name in names(bounds)) {
+    bound <- bounds[[name]]
+    for (bad in list(bound[-1L], as.character(bound), NULL)) {
+      expect_error(
+        call(name, bad),
+        paste(name, "must be a numeric vector with one element per row"),
+        class = "retrogroup_error"
+      )
+    }
+    for (value in c(NA, Inf)) {
+      bad <- bound
+      bad[2L] <- value
+      expect_error(
+        call(name, bad),
+        paste(name, "must be finite"),
+        class = "retrogroup_error"
+      )
+    }
+    for (value in c(0, -0.5)) {
+      bad <- bound
+      bad[2L] <- value
+      expect_error(
+        call(name, bad),
+        paste(name, "must be strictly positive"),
+        class = "retrogroup_error"
+      )
+    }
   }
-  for (value in c(0, -0.5)) {
-    bad <- bound
-    bad[2L] <- value
-    expect_error(
-      group_data_events(data$patient, data$summary, bad),
-      "strictly positive",
-      class = "retrogroup_error"
-    )
-  }
-  bad <- bound
-  bad[c(2L, 5L)] <- data$summary$hazard_ratio[c(2L, 5L)]
+  upper <- bounds$upper
+  upper[2L] <- bounds$lower[2L]
+  upper[5L] <- bounds$lower[5L] / 2
   expect_error(
-    group_data_events(data$patient, data$summary, bad),
+    call("upper", upper),
     "age = \"60 or over\", sex = \"female\"",
     class = "retrogroup_error"
   )
@@ -302,6 +362,7 @@ test_that("group_data_events() validates confidence", {
       group_data_events(
         data$patient,
         data$summary,
+        data$data$lower,
         data$data$upper,
         confidence = confidence
       ),
@@ -313,24 +374,26 @@ test_that("group_data_events() validates confidence", {
 
 test_that("group_data_events() validates patient and summary", {
   data <- events_example()
+  lower <- data$data$lower
+  upper <- data$data$upper
   expect_error(
-    group_data_events(group_example_patient(), data$summary, data$data$upper),
+    group_data_events(group_example_patient(), data$summary, lower, upper),
     class = "retrogroup_error"
   )
   expect_error(
-    group_data_events(data$patient[-1L, ], data$summary, data$data$upper),
+    group_data_events(data$patient[-1L, ], data$summary, lower, upper),
     "must equal the number of rows of patient",
     class = "retrogroup_error"
   )
   bad <- data$summary
   bad$hazard_ratio[1L] <- -1
   expect_error(
-    group_data_events(data$patient, bad, data$data$upper),
+    group_data_events(data$patient, bad, lower, upper),
     "summary is invalid",
     class = "retrogroup_error"
   )
   expect_error(
-    group_data_events(data$patient, as.list(data$summary), data$data$upper),
+    group_data_events(data$patient, as.list(data$summary), lower, upper),
     "data frame",
     class = "retrogroup_error"
   )

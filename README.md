@@ -124,14 +124,15 @@ summary_no_events <- group_data_summary(
 )
 ```
 
-Then pass either the lower or the upper confidence bound of each hazard ratio to `group_data_events()`.
+Then pass the lower and upper confidence bounds of each hazard ratio to `group_data_events()`.
 It returns a new summary object with approximate event counts.
 
 ``` r
 summary_approximate <- group_data_events(
   patient,
   summary_no_events,
-  bound = group_example_summary()$upper
+  lower = group_example_summary()$lower,
+  upper = group_example_summary()$upper
 )
 summary_approximate
 #> # A tibble: 6 × 5

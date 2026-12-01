@@ -91,7 +91,7 @@ The final choice is up to the judgment of the statistician, and any downstream s
 
 ## Usage
 
-`group_data_events(patient, summary, bound, confidence = 0.95)` takes the output of `group_data_patient()`, the output of `group_data_summary()` with `events = NULL`, a vector `bound` of confidence bounds $b_k$ with one element per row of `summary`, and the confidence level $1 - \alpha$.
+`group_data_events(patient, summary, lower, upper, confidence = 0.95)` takes the output of `group_data_patient()`, the output of `group_data_summary()` with `events = NULL`, vectors `lower` and `upper` of confidence bounds $b_k^-$ and $b_k^+$ with one element per row of `summary`, and the confidence level $1 - \alpha$.
 It returns a copy of `summary` with the reconciled event counts, ready for the rest of the workflow.
 
 ```{r}
@@ -111,7 +111,7 @@ summary <- group_data_summary(
   events = NULL,
   hazard_ratio = "hazard_ratio"
 )
-group_data_events(patient, summary, bound = data$upper)
+group_data_events(patient, summary, lower = data$lower, upper = data$upper)
 ```
 
 ## References

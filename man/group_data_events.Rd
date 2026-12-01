@@ -4,7 +4,7 @@
 \alias{group_data_events}
 \title{Approximate subgroup event counts}
 \usage{
-group_data_events(patient, summary, bound, confidence = 0.95)
+group_data_events(patient, summary, lower, upper, confidence = 0.95)
 }
 \arguments{
 \item{patient}{Patient-level survival data, the output of
@@ -14,12 +14,16 @@ group_data_events(patient, summary, bound, confidence = 0.95)
 \code{\link[=group_data_summary]{group_data_summary()}}, usually with \code{events = NULL}. The event counts
 in \code{summary}, if any, are ignored.}
 
-\item{bound}{Numeric vector with one element per row of \code{summary}: the
-lower or upper bound \eqn{b_k} of the two-sided confidence interval of
-the hazard ratio of each subgroup level, on the natural scale (not
-the log scale). The lower and upper bounds give the same result, so
-each element may be either one. Every element must be finite,
-strictly positive, and different from the hazard ratio of its level.}
+\item{lower}{Numeric vector with one element per row of \code{summary}: the
+lower bound \eqn{b_k^-} of the two-sided confidence interval of the
+hazard ratio of each subgroup level, on the natural scale (not the log
+scale). Every element must be finite and strictly positive.}
+
+\item{upper}{Numeric vector with one element per row of \code{summary}: the
+upper bound \eqn{b_k^+} of the two-sided confidence interval of the
+hazard ratio of each subgroup level, on the natural scale (not the log
+scale). Every element must be finite, strictly positive, and strictly
+greater than the corresponding element of \code{lower}.}
 
 \item{confidence}{Number strictly between 0 and 1, the confidence level
 \eqn{1 - \alpha} of the confidence intervals.}
@@ -32,24 +36,28 @@ same as in \code{summary}.
 }
 \description{
 Approximate the number of events in each subgroup level
-from the confidence intervals of the assumed hazard ratios, for
+from the confidence intervals of the hazard ratios, for
 publications that do not report subgroup event counts.
 }
 \details{
 \code{group_data_events()} implements
 \code{vignette("events", package = "retrogroup")}, separately for each
-subgroup variable. Assuming the confidence interval of each hazard
-ratio is a Wald interval that is symmetric on the log scale, and using
-the variance approximation of Schoenfeld (1983) as in Parmar et al.
-(1998), the approximate
-number of events in subgroup level \eqn{k} is
+subgroup variable. It assumes the confidence interval of each hazard
+ratio is a Wald interval computed on the log scale, so the interval
+of the log hazard ratio \eqn{\beta_k} is symmetric about
+\eqn{\beta_k} with half-width \eqn{c \sigma_k}. Equating
+\eqn{\sigma_k^2} with the variance approximation of Schoenfeld (1983),
+as in Parmar et al. (1998), the approximate number of events in
+subgroup level \eqn{k} is
 \deqn{\hat{e}_k = \frac{1}{\bar{z} (1 - \bar{z})}
-  \frac{c^2}{(\log(b_k) - \beta_k)^2}}
-where \eqn{\exp(\beta_k)} is \code{summary$hazard_ratio}, \eqn{b_k} is
-\code{bound}, \eqn{c} is the \eqn{1 - \alpha / 2} quantile of the standard
-normal distribution for \code{confidence} \eqn{= 1 - \alpha}, and
-\eqn{\bar{z}} is the proportion of patients in \code{patient} randomized to
-treatment.
+  \frac{4 c^2}{(\log(b_k^+) - \log(b_k^-))^2}}
+where \eqn{b_k^-} is \code{lower}, \eqn{b_k^+} is \code{upper}, \eqn{c} is the
+\eqn{1 - \alpha / 2} quantile of the standard normal distribution for
+\code{confidence} \eqn{= 1 - \alpha}, and \eqn{\bar{z}} is the proportion
+of patients in \code{patient} randomized to treatment. Using \eqn{\bar{z}}
+for every level assumes the treatment allocation within each level
+matches the overall allocation, which randomization supports.
+The approximation does not use the hazard ratios in \code{summary}.
 
 The approximate counts do not necessarily add up to the total number
 of events in \code{patient}, and they may exceed the number of patients
@@ -90,7 +98,12 @@ with \code{events = NULL}.
     hazard_ratio = "hazard_ratio"
   )
   summary
-  group_data_events(patient, summary, bound = data$upper)
+  group_data_events(
+    patient,
+    summary,
+    lower = data$lower,
+    upper = data$upper
+  )
   data[, c("variable", "level", "events")]
 }
 \references{

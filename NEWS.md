@@ -25,6 +25,7 @@
 ## New features
 
 * Add `group_data_events()` to approximate subgroup event counts from the confidence intervals of the hazard ratios (Schoenfeld 1983; Parmar et al. 1998).
+  It takes the `lower` and `upper` bounds of each interval and uses the full width of the interval on the log scale, so it does not use the hazard ratios themselves.
   It rounds and reconciles the approximations so they satisfy the requirements of `group_data_summary()`.
   `group_data_summary(events = NULL)` prepares its input.
 * Add the appendix vignette "Approximating event counts using confidence intervals of assumed hazard ratios".
