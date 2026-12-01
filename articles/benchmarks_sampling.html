@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,143 +89,320 @@ Show code
 <span><span class="va">simulated_datasets</span> <span class="op">&lt;-</span> <span class="fl">50L</span>    <span class="co"># Full scale: 50 simulated datasets.</span></span>
 <span><span class="va">simulated_patients</span> <span class="op">&lt;-</span> <span class="fl">10000L</span> <span class="co"># Full scale: 10000 patients per simulated dataset.</span></span>
 <span><span class="va">simulated_reps</span> <span class="op">&lt;-</span> <span class="fl">200L</span>       <span class="co"># Full scale: 200 sampled datasets per simulated dataset and sampler.</span></span></code></pre></div>
-</details><p>Rendered on 2026-11-19 with <code>retrogroup</code> 0.0.2 at commit
-<a href="https://github.com/wlandau/retrogroup/commit/0a22d0a7335a403d6340d3eb3eb4e3bf2aead697" class="external-link">0a22d0a</a>.</p>
+</details><p>Rendered on 2026-11-30 with <code>retrogroup</code> 0.0.3 at commit
+<a href="https://github.com/wlandau/retrogroup/commit/35499a31344cbeee5fe869dcfd04c50e255d984f" class="external-link">35499a3</a>.</p>
 <div class="section level2">
 <h2 id="purpose">Purpose<a class="anchor" aria-label="anchor" href="#purpose"></a>
 </h2>
 <p><code><a href="../articles/sampling.html">vignette("sampling", package = "retrogroup")</a></code> claims that
-sampled datasets reproduce the subgroup log hazard ratios on average.
-This vignette checks that claim for
+sampled datasets reproduce the subgroup hazard ratios on average. This
+vignette checks that claim by simulation for
 <code><a href="../reference/group_sample_unconstrained.html">group_sample_unconstrained()</a></code> and
-<code><a href="../reference/group_sample_constrained.html">group_sample_constrained()</a></code>, and it also checks how well the
-sampled datasets reproduce the standard errors of the log hazard
-ratios.</p>
+<code><a href="../reference/group_sample_constrained.html">group_sample_constrained()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="method">Method<a class="anchor" aria-label="anchor" href="#method"></a>
 </h2>
-<p>Each benchmark starts from a patient-level dataset whose true
-subgroups are known. For each subgroup level,
-<code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code> fits the Cox model
-<code>survival::coxph(Surv(time, event) ~ treatment)</code> to the
-patients in that level, and the estimated log hazard ratio is the target
-for that level. We then hide the true subgroups and give the sampler
-only the summary statistics. The sampler imputes the subgroups, and
-<code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code> fits the same Cox model to the
-patients in each imputed level. Over many sampled datasets, the mean log
-hazard ratio in each imputed level should match its target.</p>
-<p>We run two versions of this experiment:</p>
+<p>Each benchmark starts with a patient-level dataset whose true
+subgroups are known. The target hazard ratio of each subgroup level
+comes from <code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code>, which fits a Cox
+proportional hazards model to the patients in that level, with treatment
+as the only covariate and Efron’s method for ties. We hide the true
+subgroups, sample new ones from the summary statistics, and compute the
+hazard ratios of the sampled dataset with
+<code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code>.</p>
+<p>We run two examples:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong>Colon cancer example.</strong> The 619 patients of
-<code><a href="../reference/group_example_patient.html">group_example_patient()</a></code> with the target log hazard ratios
-in <code><a href="../reference/group_example_summary.html">group_example_summary()</a></code>. These are real data, so this
-example shows how the samplers perform in a realistic setting where the
+<code><a href="../reference/group_example_patient.html">group_example_patient()</a></code> with the target hazard ratios of
+<code><a href="../reference/group_example_summary.html">group_example_summary()</a></code>. These are real data, so the
 proportional hazards model behind
 <code><a href="../reference/group_analysis_probability.html">group_analysis_probability()</a></code> may not hold exactly.</li>
 <li>
 <strong>Simulated example.</strong> Datasets of 10000 patients each,
-with one subgroup variable of three levels, log hazard ratios <span class="math inline">\((-0.8, 0, 0.5)\)</span>, and prevalences <span class="math inline">\((0.3, 0.3, 0.4)\)</span>. The data-generating
-model agrees with the model that
-<code><a href="../reference/group_analysis_probability.html">group_analysis_probability()</a></code> uses for the subgroup
-probabilities, so this example shows how the samplers perform when that
-model is correct. Any remaining difference from the targets is due to
-the samplers, not to model misspecification.</li>
+with one subgroup variable of three levels, treatment hazard ratios
+<span class="math inline">\((e^{-0.8}, 1, e^{0.5}) \approx (0.449, 1,
+1.649)\)</span>, and prevalences <span class="math inline">\((0.3, 0.3,
+0.4)\)</span>. In the control arm, the prognostic hazard ratios of the
+levels relative to the first level are <span class="math inline">\((1,
+e^{-0.5}, e^{0.7}) \approx (1, 0.607, 2.014)\)</span>. The
+data-generating model agrees with the model behind
+<code><a href="../reference/group_analysis_probability.html">group_analysis_probability()</a></code>, so any difference from the
+targets is due to the samplers.</li>
 </ol>
-<p>Each experiment reports a table of targets, means over the sampled
-datasets, and their differences (mean minus target). Each figure shows
-the difference between a sampled dataset’s estimate and its target:
-points are means, and bars span the central 95% of sampled datasets.</p>
+<p>For <code><a href="../reference/group_sample_constrained.html">group_sample_constrained()</a></code>, the benchmark stops with
+an error unless the number of patients in each subgroup level of every
+sampled dataset exactly matches the assumed counts.</p>
+<p>Each figure shows histograms of the hazard ratio of each sampled
+dataset minus its target, with one panel per subgroup level and sampler.
+A histogram centered on zero means the sampler reproduces the target on
+average, and its width shows how much a single sampled dataset varies
+around the target.</p>
 <details><summary>
 Show code
 </summary><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">samplers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  Unconstrained <span class="op">=</span> <span class="va">group_sample_unconstrained</span>,</span>
-<span>  Constrained <span class="op">=</span> <span class="va">group_sample_constrained</span></span>
-<span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># Shared code for the simulation vignettes:</span></span>
+<span><span class="co"># benchmarks_sampling, benchmarks_optimization, and prognostic.</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># Each *.Rmd.source file loads this file into a folded chunk, so the code is</span></span>
+<span><span class="co"># baked into every rendered vignette. The roxygen2-style comments document</span></span>
+<span><span class="co"># the functions for reviewers. roxygen2 does not process this file.</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># To try the examples, start R in the package root and run:</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co">#   library(retrogroup)</span></span>
+<span><span class="co">#   library(ggplot2)</span></span>
+<span><span class="co">#   source("vignettes/benchmarks.R")</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># Every example runs in a few seconds.</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># Results format</span></span>
+<span><span class="co"># --------------</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># A benchmark is a list with two data frames:</span></span>
+<span><span class="co">#</span></span>
+<span><span class="co"># - estimates: one row per method, replication, subgroup level, and stage</span></span>
+<span><span class="co">#   (if the vignette has stages). Columns:</span></span>
+<span><span class="co">#   - method: factor, the reconstruction method.</span></span>
+<span><span class="co">#   - replication: integer, the index of the replication within the method.</span></span>
+<span><span class="co">#   - stage: factor, optional, e.g. "Sampled" or "Optimized".</span></span>
+<span><span class="co">#   - subgroup: factor, "variable: level" or a similar label.</span></span>
+<span><span class="co">#   - target: the value the reconstructed dataset should reproduce.</span></span>
+<span><span class="co">#   - estimate: the value the reconstructed dataset achieves,</span></span>
+<span><span class="co">#     NA if it cannot be computed.</span></span>
+<span><span class="co">#   - difference: estimate minus target.</span></span>
+<span><span class="co"># - runs: one row per optimization run, or NULL if nothing is optimized.</span></span>
+<span><span class="co">#   Columns: method, replication, seconds (elapsed time of the optimizer),</span></span>
+<span><span class="co">#   and warned (TRUE if the loss did not fall below the tolerance).</span></span>
 <span></span>
-<span><span class="va">quantities</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"Log hazard ratio"</span> <span class="op">=</span> <span class="st">"log_hazard_ratio"</span>,</span>
-<span>  <span class="st">"Standard error"</span> <span class="op">=</span> <span class="st">"standard_error"</span></span>
-<span><span class="op">)</span></span>
+<span><span class="co"># Simulation elements ---------------------------------------------------------</span></span>
 <span></span>
-<span><span class="co"># Estimates from repeated calls to one sampler on one dataset:</span></span>
-<span><span class="co"># one row per sampled dataset, subgroup level, and quantity.</span></span>
-<span><span class="va">sample_estimates</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">sampler</span>, <span class="va">data</span>, <span class="va">reps</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">summary</span> <span class="op">&lt;-</span> <span class="va">data</span><span class="op">$</span><span class="va">summary</span></span>
-<span>  <span class="va">variables</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">summary</span><span class="op">$</span><span class="va">variable</span><span class="op">)</span></span>
-<span>  <span class="va">key</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">summary</span><span class="op">$</span><span class="va">variable</span>, <span class="va">summary</span><span class="op">$</span><span class="va">level</span><span class="op">)</span></span>
-<span>  <span class="co"># Array of estimates: subgroup level x quantity x sampled dataset.</span></span>
-<span>  <span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="va">reps</span>, <span class="op">{</span></span>
-<span>    <span class="va">sample</span> <span class="op">&lt;-</span> <span class="fu">sampler</span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">patient</span>, <span class="va">summary</span><span class="op">)</span></span>
-<span>    <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_analysis_summary.html">group_analysis_summary</a></span><span class="op">(</span><span class="va">sample</span>, <span class="va">variables</span><span class="op">)</span></span>
-<span>    <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">key</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">estimates</span><span class="op">$</span><span class="va">variable</span>, <span class="va">estimates</span><span class="op">$</span><span class="va">level</span><span class="op">)</span><span class="op">)</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">estimates</span><span class="op">[</span><span class="va">rows</span>, <span class="va">quantities</span><span class="op">]</span><span class="op">)</span></span>
-<span>  <span class="op">}</span><span class="op">)</span></span>
-<span>  <span class="va">subgroup</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">summary</span><span class="op">$</span><span class="va">variable</span>, <span class="st">": "</span>, <span class="va">summary</span><span class="op">$</span><span class="va">level</span><span class="op">)</span></span>
-<span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">quantities</span><span class="op">)</span>, \<span class="op">(</span><span class="va">quantity</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>      subgroup <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">subgroup</span>, levels <span class="op">=</span> <span class="va">subgroup</span><span class="op">)</span>,</span>
-<span>      quantity <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">quantity</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">quantities</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>      target <span class="op">=</span> <span class="va">summary</span><span class="op">[[</span><span class="va">quantities</span><span class="op">[[</span><span class="va">quantity</span><span class="op">]</span><span class="op">]</span><span class="op">]</span><span class="op">]</span>,</span>
-<span>      estimate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fits</span><span class="op">[</span>, <span class="va">quantities</span><span class="op">[[</span><span class="va">quantity</span><span class="op">]</span><span class="op">]</span>, <span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#' @title Colon cancer example data</span></span>
+<span><span class="co">#' @description Standardize the colon cancer example patients and summary</span></span>
+<span><span class="co">#'   statistics of `group_example_patient()` and `group_example_summary()`.</span></span>
+<span><span class="co">#' @return A list with `patient` (output of `group_data_patient()`) and</span></span>
+<span><span class="co">#'   `summary` (output of `group_data_summary()`).</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' colon$summary</span></span>
+<span><span class="va">example_colon</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    patient <span class="op">=</span> <span class="fu"><a href="../reference/group_data_patient.html">group_data_patient</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="../reference/group_example_patient.html">group_example_patient</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>      arm <span class="op">=</span> <span class="st">"arm"</span>,</span>
+<span>      treatment <span class="op">=</span> <span class="st">"Lev+5FU"</span>,</span>
+<span>      time <span class="op">=</span> <span class="st">"time"</span>,</span>
+<span>      event <span class="op">=</span> <span class="st">"event"</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    summary <span class="op">=</span> <span class="fu"><a href="../reference/group_data_summary.html">group_data_summary</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="../reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>      variable <span class="op">=</span> <span class="st">"variable"</span>,</span>
+<span>      level <span class="op">=</span> <span class="st">"level"</span>,</span>
+<span>      patients <span class="op">=</span> <span class="st">"patients"</span>,</span>
+<span>      events <span class="op">=</span> <span class="st">"events"</span>,</span>
+<span>      hazard_ratio <span class="op">=</span> <span class="st">"hazard_ratio"</span></span>
 <span>    <span class="op">)</span></span>
-<span>  <span class="op">}</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">rows</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="co"># Benchmark every sampler on the same list of datasets.</span></span>
-<span><span class="co"># Returns one row per sampler, subgroup level, and quantity.</span></span>
-<span><span class="va">benchmark</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">datasets</span>, <span class="va">reps</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">samplers</span><span class="op">)</span>, \<span class="op">(</span><span class="va">name</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span></span>
-<span>      <span class="va">datasets</span>,</span>
-<span>      \<span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="fu">sample_estimates</span><span class="op">(</span><span class="va">samplers</span><span class="op">[[</span><span class="va">name</span><span class="op">]</span><span class="op">]</span>, <span class="va">data</span>, <span class="va">reps</span><span class="op">)</span></span>
+<span><span class="co">#' @title Reconstruction methods under test</span></span>
+<span><span class="co">#' @description Each method pairs a sampler with its matching optimizer.</span></span>
+<span><span class="co">#' @return A named list of methods. Each method is a list with:</span></span>
+<span><span class="co">#'   - `sample`: the sampler, e.g. `group_sample_unconstrained()`.</span></span>
+<span><span class="co">#'   - `optimize`: the optimizer, e.g. `group_optimize_unconstrained()`.</span></span>
+<span><span class="co">#'   - `constrained`: `TRUE` if every sampled and optimized dataset must</span></span>
+<span><span class="co">#'     reproduce the assumed counts of patients exactly.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' methods &lt;- benchmark_methods()</span></span>
+<span><span class="co">#' names(methods)</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' sampled &lt;- methods$Constrained$sample(colon$patient, colon$summary)</span></span>
+<span><span class="co">#' table(sampled$age)</span></span>
+<span><span class="va">benchmark_methods</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    Unconstrained <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>      sample <span class="op">=</span> <span class="va">group_sample_unconstrained</span>,</span>
+<span>      optimize <span class="op">=</span> <span class="va">group_optimize_unconstrained</span>,</span>
+<span>      constrained <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    Constrained <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>      sample <span class="op">=</span> <span class="va">group_sample_constrained</span>,</span>
+<span>      optimize <span class="op">=</span> <span class="va">group_optimize_constrained</span>,</span>
+<span>      constrained <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span>    <span class="op">)</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
-<span>      sampler <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">name</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">samplers</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>      <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">estimates</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Subgroup labels</span></span>
+<span><span class="co">#' @description Label each row of a summary statistics data frame.</span></span>
+<span><span class="co">#' @param summary Data frame with `variable` and `level` columns, such as</span></span>
+<span><span class="co">#'   the output of `group_data_summary()` or `group_analysis_summary()`.</span></span>
+<span><span class="co">#' @return Character vector with one `"variable: level"` label per row.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' subgroup_label(example_colon()$summary)</span></span>
+<span><span class="va">subgroup_label</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">summary</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">summary</span><span class="op">$</span><span class="va">variable</span>, <span class="st">": "</span>, <span class="va">summary</span><span class="op">$</span><span class="va">level</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Check the counts of patients</span></span>
+<span><span class="co">#' @description Stop with an error unless the number of patients in each</span></span>
+<span><span class="co">#'   subgroup level of a dataset equals the assumed count in `summary`.</span></span>
+<span><span class="co">#'   Constrained methods promise exact counts, and the benchmarks call this</span></span>
+<span><span class="co">#'   function to verify the promise on every dataset.</span></span>
+<span><span class="co">#' @param statistics Output of `group_analysis_summary()` for the dataset.</span></span>
+<span><span class="co">#'   Levels with no patients may be missing.</span></span>
+<span><span class="co">#' @param summary Summary statistics with the assumed counts.</span></span>
+<span><span class="co">#' @param name Description of the dataset for the error message.</span></span>
+<span><span class="co">#' @return `NULL` (invisibly) if the counts match.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' variables &lt;- unique(colon$summary$variable)</span></span>
+<span><span class="co">#' sampled &lt;- group_sample_constrained(colon$patient, colon$summary)</span></span>
+<span><span class="co">#' statistics &lt;- group_analysis_summary(sampled, variables)</span></span>
+<span><span class="co">#' check_counts(statistics, colon$summary, "sampled dataset")</span></span>
+<span><span class="va">check_counts</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">statistics</span>, <span class="va">summary</span>, <span class="va">name</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu">subgroup_label</span><span class="op">(</span><span class="va">summary</span><span class="op">)</span>, <span class="fu">subgroup_label</span><span class="op">(</span><span class="va">statistics</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">observed</span> <span class="op">&lt;-</span> <span class="va">statistics</span><span class="op">$</span><span class="va">patients</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">observed</span>, <span class="va">summary</span><span class="op">$</span><span class="va">patients</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span></span>
+<span>      <span class="st">"The constrained "</span>, <span class="va">name</span>, <span class="st">" does not match the assumed counts.\n"</span>,</span>
+<span>      <span class="st">"Assumed patients: "</span>, <span class="fu"><a href="https://rdrr.io/r/base/toString.html" class="external-link">toString</a></span><span class="op">(</span><span class="va">summary</span><span class="op">$</span><span class="va">patients</span><span class="op">)</span>, <span class="st">"\n"</span>,</span>
+<span>      <span class="st">"Observed patients: "</span>, <span class="fu"><a href="https://rdrr.io/r/base/toString.html" class="external-link">toString</a></span><span class="op">(</span><span class="va">observed</span><span class="op">)</span>,</span>
+<span>      call. <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span>    <span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Compare achieved hazard ratios with their targets</span></span>
+<span><span class="co">#' @description Pair each target hazard ratio with the hazard ratio a</span></span>
+<span><span class="co">#'   reconstructed dataset achieves in the same subgroup level.</span></span>
+<span><span class="co">#' @param targets Summary statistics with the target hazard ratios.</span></span>
+<span><span class="co">#' @param achieved Output of `group_analysis_summary()` for the</span></span>
+<span><span class="co">#'   reconstructed dataset. Levels with no patients may be missing,</span></span>
+<span><span class="co">#'   and their estimates are `NA`.</span></span>
+<span><span class="co">#' @return Data frame with one row per row of `targets` and columns</span></span>
+<span><span class="co">#'   `subgroup`, `target`, and `estimate`.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' variables &lt;- unique(colon$summary$variable)</span></span>
+<span><span class="co">#' sampled &lt;- group_sample_unconstrained(colon$patient, colon$summary)</span></span>
+<span><span class="co">#' compare_summary(colon$summary, group_analysis_summary(sampled, variables))</span></span>
+<span><span class="va">compare_summary</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">targets</span>, <span class="va">achieved</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu">subgroup_label</span><span class="op">(</span><span class="va">targets</span><span class="op">)</span>, <span class="fu">subgroup_label</span><span class="op">(</span><span class="va">achieved</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    subgroup <span class="op">=</span> <span class="fu">subgroup_label</span><span class="op">(</span><span class="va">targets</span><span class="op">)</span>,</span>
+<span>    target <span class="op">=</span> <span class="va">targets</span><span class="op">$</span><span class="va">hazard_ratio</span>,</span>
+<span>    estimate <span class="op">=</span> <span class="va">achieved</span><span class="op">$</span><span class="va">hazard_ratio</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Run one optimization</span></span>
+<span><span class="co">#' @description Call an optimizer and record its elapsed time and whether</span></span>
+<span><span class="co">#'   it warned that the loss did not fall below the tolerance.</span></span>
+<span><span class="co">#'   The warning is recorded, not shown.</span></span>
+<span><span class="co">#' @param optimize Optimizer, e.g. `group_optimize_constrained()`.</span></span>
+<span><span class="co">#' @param start Starting dataset, usually from the matching sampler.</span></span>
+<span><span class="co">#' @param summary Summary statistics with the target hazard ratios.</span></span>
+<span><span class="co">#' @param iterations Maximum number of iterations per subgroup variable.</span></span>
+<span><span class="co">#' @param tolerance Stop when the loss falls below this value.</span></span>
+<span><span class="co">#' @return List with `optimized` (the optimized dataset), `seconds`</span></span>
+<span><span class="co">#'   (elapsed time of the optimizer only), and `warned` (logical).</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' start &lt;- group_sample_constrained(colon$patient, colon$summary)</span></span>
+<span><span class="co">#' run &lt;- optimize_once(</span></span>
+<span><span class="co">#'   group_optimize_constrained,</span></span>
+<span><span class="co">#'   start,</span></span>
+<span><span class="co">#'   colon$summary,</span></span>
+<span><span class="co">#'   iterations = 20L,</span></span>
+<span><span class="co">#'   tolerance = 1e-3</span></span>
+<span><span class="co">#' )</span></span>
+<span><span class="co">#' run[c("seconds", "warned")]</span></span>
+<span><span class="va">optimize_once</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">optimize</span>, <span class="va">start</span>, <span class="va">summary</span>, <span class="va">iterations</span>, <span class="va">tolerance</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">warned</span> <span class="op">&lt;-</span> <span class="cn">FALSE</span></span>
+<span>  <span class="va">seconds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.time.html" class="external-link">system.time</a></span><span class="op">(</span></span>
+<span>    <span class="va">optimized</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/stats/optimize.html" class="external-link">optimize</a></span><span class="op">(</span><span class="va">start</span>, <span class="va">summary</span>, iterations <span class="op">=</span> <span class="va">iterations</span>, tolerance <span class="op">=</span> <span class="va">tolerance</span><span class="op">)</span>,</span>
+<span>      retrogroup_warning <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">condition</span><span class="op">)</span> <span class="op">{</span></span>
+<span>        <span class="va">warned</span> <span class="op">&lt;&lt;-</span> <span class="cn">TRUE</span></span>
+<span>        <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span></span>
+<span>      <span class="op">}</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>optimized <span class="op">=</span> <span class="va">optimized</span>, seconds <span class="op">=</span> <span class="va">seconds</span>, warned <span class="op">=</span> <span class="va">warned</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Run a benchmark</span></span>
+<span><span class="co">#' @description Run independent replications of every method and</span></span>
+<span><span class="co">#'   assemble the results in the format described at the top of this file.</span></span>
+<span><span class="co">#' @param methods Named list of methods, e.g. from `benchmark_methods()`.</span></span>
+<span><span class="co">#' @param reps Number of replications per method.</span></span>
+<span><span class="co">#' @param replication Function of one method that runs one replication.</span></span>
+<span><span class="co">#'   It returns a list with:</span></span>
+<span><span class="co">#'   - `estimates`: data frame with columns `subgroup`, `target`,</span></span>
+<span><span class="co">#'     `estimate`, and optionally `stage`.</span></span>
+<span><span class="co">#'   - `runs`: data frame with columns `seconds` and `warned`,</span></span>
+<span><span class="co">#'     or `NULL` if the replication does not optimize.</span></span>
+<span><span class="co">#' @return List with `estimates` and `runs`. Factor levels of `method`,</span></span>
+<span><span class="co">#'   `stage`, and `subgroup` follow their order of first appearance,</span></span>
+<span><span class="co">#'   which fixes the order of panels in figures.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' variables &lt;- unique(colon$summary$variable)</span></span>
+<span><span class="co">#' replication &lt;- function(method) {</span></span>
+<span><span class="co">#'   sampled &lt;- method$sample(colon$patient, colon$summary)</span></span>
+<span><span class="co">#'   achieved &lt;- group_analysis_summary(sampled, variables)</span></span>
+<span><span class="co">#'   list(estimates = compare_summary(colon$summary, achieved), runs = NULL)</span></span>
+<span><span class="co">#' }</span></span>
+<span><span class="co">#' results &lt;- run_benchmark(benchmark_methods(), reps = 2L, replication)</span></span>
+<span><span class="co">#' head(results$estimates)</span></span>
+<span><span class="va">run_benchmark</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">methods</span>, <span class="va">reps</span>, <span class="va">replication</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">methods</span><span class="op">)</span>, \<span class="op">(</span><span class="va">name</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">reps</span><span class="op">)</span>, \<span class="op">(</span><span class="va">index</span><span class="op">)</span> <span class="op">{</span></span>
+<span>      <span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">replication</span><span class="op">(</span><span class="va">methods</span><span class="op">[[</span><span class="va">name</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span>      <span class="va">label</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
+<span>        <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>          <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="cn">NULL</span><span class="op">)</span></span>
+<span>        <span class="op">}</span></span>
+<span>        <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>method <span class="op">=</span> <span class="va">name</span>, replication <span class="op">=</span> <span class="va">index</span>, <span class="va">data</span><span class="op">)</span></span>
+<span>      <span class="op">}</span></span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>estimates <span class="op">=</span> <span class="fu">label</span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">estimates</span><span class="op">)</span>, runs <span class="op">=</span> <span class="fu">label</span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">runs</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="op">}</span><span class="op">)</span></span>
 <span>  <span class="op">}</span><span class="op">)</span></span>
-<span>  <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">estimates</span><span class="op">)</span></span>
+<span>  <span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">results</span>, recursive <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">results</span>, <span class="va">`[[`</span>, <span class="st">"estimates"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">results</span>, <span class="va">`[[`</span>, <span class="st">"runs"</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="va">estimates</span><span class="op">$</span><span class="va">difference</span> <span class="op">&lt;-</span> <span class="va">estimates</span><span class="op">$</span><span class="va">estimate</span> <span class="op">-</span> <span class="va">estimates</span><span class="op">$</span><span class="va">target</span></span>
-<span>  <span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">target</span>, <span class="va">estimate</span>, <span class="va">difference</span><span class="op">)</span> <span class="op">~</span> <span class="va">subgroup</span> <span class="op">+</span> <span class="va">quantity</span> <span class="op">+</span> <span class="va">sampler</span>,</span>
-<span>    data <span class="op">=</span> <span class="va">estimates</span>,</span>
-<span>    FUN <span class="op">=</span> <span class="va">mean</span></span>
-<span>  <span class="op">)</span></span>
-<span>  <span class="va">interval</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span></span>
-<span>    <span class="va">difference</span> <span class="op">~</span> <span class="va">subgroup</span> <span class="op">+</span> <span class="va">quantity</span> <span class="op">+</span> <span class="va">sampler</span>,</span>
-<span>    data <span class="op">=</span> <span class="va">estimates</span>,</span>
-<span>    FUN <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span>,</span>
-<span>    probs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span>  <span class="va">out</span><span class="op">$</span><span class="va">lower</span> <span class="op">&lt;-</span> <span class="va">interval</span><span class="op">$</span><span class="va">difference</span><span class="op">[</span>, <span class="fl">1L</span><span class="op">]</span></span>
-<span>  <span class="va">out</span><span class="op">$</span><span class="va">upper</span> <span class="op">&lt;-</span> <span class="va">interval</span><span class="op">$</span><span class="va">difference</span><span class="op">[</span>, <span class="fl">2L</span><span class="op">]</span></span>
-<span>  <span class="va">out</span></span>
+<span>  <span class="kw">for</span> <span class="op">(</span><span class="va">column</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">intersect</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"method"</span>, <span class="st">"stage"</span>, <span class="st">"subgroup"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">estimates</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">estimates</span><span class="op">[[</span><span class="va">column</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu">in_order</span><span class="op">(</span><span class="va">estimates</span><span class="op">[[</span><span class="va">column</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">runs</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">runs</span><span class="op">$</span><span class="va">method</span> <span class="op">&lt;-</span> <span class="fu">in_order</span><span class="op">(</span><span class="va">runs</span><span class="op">$</span><span class="va">method</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>estimates <span class="op">=</span> <span class="va">estimates</span>, runs <span class="op">=</span> <span class="va">runs</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="va">simulate_dataset</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">beta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.8</span>, <span class="fl">0</span>, <span class="fl">0.5</span><span class="op">)</span></span>
-<span>  <span class="va">levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"low"</span>, <span class="st">"middle"</span>, <span class="st">"high"</span><span class="op">)</span></span>
-<span>  <span class="va">treatment</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1L</span>, <span class="fl">0.5</span><span class="op">)</span></span>
-<span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="va">n</span>, replace <span class="op">=</span> <span class="cn">TRUE</span>, prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">0.3</span>, <span class="fl">0.4</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">event_time</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0.1</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">beta</span><span class="op">[</span><span class="va">x</span><span class="op">]</span> <span class="op">*</span> <span class="va">treatment</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">censor_time</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span></span>
-<span>  <span class="va">patient</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
-<span>    treatment <span class="op">=</span> <span class="va">treatment</span>,</span>
-<span>    time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin</a></span><span class="op">(</span><span class="va">event_time</span>, <span class="va">censor_time</span><span class="op">)</span>,</span>
-<span>    event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">event_time</span> <span class="op">&lt;=</span> <span class="va">censor_time</span><span class="op">)</span>,</span>
-<span>    group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">levels</span><span class="op">[</span><span class="va">x</span><span class="op">]</span>, levels <span class="op">=</span> <span class="va">levels</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span>  <span class="va">summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_analysis_summary.html">group_analysis_summary</a></span><span class="op">(</span><span class="va">patient</span>, <span class="st">"group"</span><span class="op">)</span></span>
-<span>  <span class="va">patient</span><span class="op">$</span><span class="va">group</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>patient <span class="op">=</span> <span class="va">patient</span>, summary <span class="op">=</span> <span class="va">summary</span><span class="op">)</span></span>
+<span><span class="co">#' @title Factor in order of first appearance</span></span>
+<span><span class="co">#' @param x Vector.</span></span>
+<span><span class="co">#' @return Factor whose levels are the unique values of `x` in order.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' in_order(c("b", "a", "b"))</span></span>
+<span><span class="va">in_order</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">x</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="co"># Show 3 decimal places, but use 3 significant figures for nonzero values</span></span>
-<span><span class="co"># that would otherwise round to zero, in scientific notation.</span></span>
+<span><span class="co"># Display ---------------------------------------------------------------------</span></span>
+<span></span>
+<span><span class="co">#' @title Format numbers for tables</span></span>
+<span><span class="co">#' @description Show 3 decimal places, but switch to scientific notation</span></span>
+<span><span class="co">#'   with 3 significant figures for nonzero values that would otherwise</span></span>
+<span><span class="co">#'   round to zero.</span></span>
+<span><span class="co">#' @param x Numeric vector.</span></span>
+<span><span class="co">#' @return Character vector.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' format_number(c(0.12345, 0.0001234, 0))</span></span>
 <span><span class="va">format_number</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span> <span class="op">!=</span> <span class="fl">0</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">x</span>, <span class="fl">3L</span><span class="op">)</span> <span class="op">==</span> <span class="fl">0</span>,</span>
@@ -234,39 +411,191 @@ Show code
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="va">show_table</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">hr</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="va">x</span><span class="op">$</span><span class="va">quantity</span> <span class="op">==</span> <span class="st">"Log hazard ratio"</span>, <span class="op">]</span></span>
-<span>  <span class="va">se</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="va">x</span><span class="op">$</span><span class="va">quantity</span> <span class="op">==</span> <span class="st">"Standard error"</span>, <span class="op">]</span></span>
-<span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>      Sampler <span class="op">=</span> <span class="va">hr</span><span class="op">$</span><span class="va">sampler</span>,</span>
-<span>      Subgroup <span class="op">=</span> <span class="va">hr</span><span class="op">$</span><span class="va">subgroup</span>,</span>
-<span>      `Target log HR` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">hr</span><span class="op">$</span><span class="va">target</span><span class="op">)</span>,</span>
-<span>      `Mean log HR` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">hr</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span>,</span>
-<span>      `Log HR difference` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">hr</span><span class="op">$</span><span class="va">difference</span><span class="op">)</span>,</span>
-<span>      `Target SE` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">se</span><span class="op">$</span><span class="va">target</span><span class="op">)</span>,</span>
-<span>      `Mean SE` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">se</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span>,</span>
-<span>      `SE difference` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">se</span><span class="op">$</span><span class="va">difference</span><span class="op">)</span>,</span>
-<span>      check.names <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span>    <span class="op">)</span>,</span>
-<span>    align <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"l"</span>, <span class="st">"l"</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"r"</span>, <span class="fl">6L</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    row.names <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span>  <span class="op">)</span></span>
+<span><span class="co"># Colors shared by all figures.</span></span>
+<span><span class="va">colors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  bars <span class="op">=</span> <span class="st">"#2a78d6"</span>,</span>
+<span>  zero <span class="op">=</span> <span class="st">"#8c8b86"</span>,</span>
+<span>  mean <span class="op">=</span> <span class="st">"#1b1b1b"</span>,</span>
+<span>  warned <span class="op">=</span> <span class="st">"#d6542a"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">theme_benchmark</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span></span>
+<span>      plot.title.position <span class="op">=</span> <span class="st">"plot"</span>,</span>
+<span>      panel.grid.minor <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>      panel.spacing <span class="op">=</span> <span class="fu">grid</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="st">"lines"</span><span class="op">)</span>,</span>
+<span>      strip.text.y <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_text</a></span><span class="op">(</span>angle <span class="op">=</span> <span class="fl">0</span>, hjust <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
+<span>      legend.position <span class="op">=</span> <span class="st">"bottom"</span></span>
+<span>    <span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="va">show_plot</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">x</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">difference</span>, xmin <span class="op">=</span> <span class="va">lower</span>, xmax <span class="op">=</span> <span class="va">upper</span>, y <span class="op">=</span> <span class="va">subgroup</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="fl">0</span>, color <span class="op">=</span> <span class="st">"#8c8b86"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2a78d6"</span>, size <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_grid.html" class="external-link">facet_grid</a></span><span class="op">(</span><span class="va">sampler</span> <span class="op">~</span> <span class="va">quantity</span>, scales <span class="op">=</span> <span class="st">"free_x"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_discrete.html" class="external-link">scale_y_discrete</a></span><span class="op">(</span>limits <span class="op">=</span> <span class="va">rev</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Estimate minus target"</span>, y <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span></span>
-<span>      panel.grid.minor <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>      panel.grid.major.y <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>      panel.spacing <span class="op">=</span> <span class="fu">grid</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit</a></span><span class="op">(</span><span class="fl">1</span>, <span class="st">"lines"</span><span class="op">)</span></span>
-<span>    <span class="op">)</span></span>
+<span><span class="co">#' @title Histograms of differences</span></span>
+<span><span class="co">#' @description Plot the distribution of estimate minus target over</span></span>
+<span><span class="co">#'   replications, with one panel per subgroup level (rows) and per</span></span>
+<span><span class="co">#'   combination of `columns`. All panels share the x axis. A solid gray</span></span>
+<span><span class="co">#'   line marks zero, and a dashed line marks the mean of each panel.</span></span>
+<span><span class="co">#'   Replications whose estimate is `NA` are dropped.</span></span>
+<span><span class="co">#' @param estimates The `estimates` element of the output of</span></span>
+<span><span class="co">#'   `run_benchmark()`.</span></span>
+<span><span class="co">#' @param columns Character vector of columns of `estimates` that define</span></span>
+<span><span class="co">#'   the columns of panels.</span></span>
+<span><span class="co">#' @param xlab Label of the x axis.</span></span>
+<span><span class="co">#' @return A `ggplot` object.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' colon &lt;- example_colon()</span></span>
+<span><span class="co">#' variables &lt;- unique(colon$summary$variable)</span></span>
+<span><span class="co">#' replication &lt;- function(method) {</span></span>
+<span><span class="co">#'   sampled &lt;- method$sample(colon$patient, colon$summary)</span></span>
+<span><span class="co">#'   achieved &lt;- group_analysis_summary(sampled, variables)</span></span>
+<span><span class="co">#'   list(estimates = compare_summary(colon$summary, achieved), runs = NULL)</span></span>
+<span><span class="co">#' }</span></span>
+<span><span class="co">#' results &lt;- run_benchmark(benchmark_methods(), reps = 20L, replication)</span></span>
+<span><span class="co">#' plot_differences(results$estimates)</span></span>
+<span><span class="va">plot_differences</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span></span>
+<span>  <span class="va">estimates</span>,</span>
+<span>  <span class="va">columns</span> <span class="op">=</span> <span class="st">"method"</span>,</span>
+<span>  <span class="va">xlab</span> <span class="op">=</span> <span class="st">"Hazard ratio: estimate minus target"</span></span>
+<span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">estimates</span> <span class="op">&lt;-</span> <span class="va">estimates</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">estimates</span><span class="op">$</span><span class="va">difference</span><span class="op">)</span>, <span class="op">]</span></span>
+<span>  <span class="va">panels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"subgroup"</span>, <span class="va">columns</span><span class="op">)</span></span>
+<span>  <span class="va">means</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span></span>
+<span>    <span class="va">estimates</span><span class="op">[</span><span class="st">"difference"</span><span class="op">]</span>,</span>
+<span>    by <span class="op">=</span> <span class="va">estimates</span><span class="op">[</span><span class="va">panels</span><span class="op">]</span>,</span>
+<span>    FUN <span class="op">=</span> <span class="va">mean</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">estimates</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">difference</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_histogram.html" class="external-link">geom_histogram</a></span><span class="op">(</span>bins <span class="op">=</span> <span class="fl">40L</span>, fill <span class="op">=</span> <span class="va">colors</span><span class="op">[[</span><span class="st">"bars"</span><span class="op">]</span><span class="op">]</span>, color <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="fl">0</span>, color <span class="op">=</span> <span class="va">colors</span><span class="op">[[</span><span class="st">"zero"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="va">difference</span><span class="op">)</span>,</span>
+<span>      data <span class="op">=</span> <span class="va">means</span>,</span>
+<span>      color <span class="op">=</span> <span class="va">colors</span><span class="op">[[</span><span class="st">"mean"</span><span class="op">]</span><span class="op">]</span>,</span>
+<span>      linetype <span class="op">=</span> <span class="st">"dashed"</span></span>
+<span>    <span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_grid.html" class="external-link">facet_grid</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/delete.response.html" class="external-link">reformulate</a></span><span class="op">(</span><span class="va">columns</span>, <span class="st">"subgroup"</span><span class="op">)</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
+<span>      title <span class="op">=</span> <span class="st">"Solid gray line: zero. Dashed line: mean."</span>,</span>
+<span>      x <span class="op">=</span> <span class="va">xlab</span>,</span>
+<span>      y <span class="op">=</span> <span class="st">"Replications"</span></span>
+<span>    <span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu">theme_benchmark</span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>axis.text.y <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span>, panel.grid.major.y <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Histograms of running times</span></span>
+<span><span class="co">#' @description Plot the distribution of the elapsed seconds per</span></span>
+<span><span class="co">#'   optimization run on a log scale, with one panel per method.</span></span>
+<span><span class="co">#'   Bars are stacked by whether the run converged or warned.</span></span>
+<span><span class="co">#' @param runs The `runs` element of the output of `run_benchmark()`.</span></span>
+<span><span class="co">#' @return A `ggplot` object.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' runs &lt;- data.frame(</span></span>
+<span><span class="co">#'   method = in_order(rep(c("Unconstrained", "Constrained"), each = 50L)),</span></span>
+<span><span class="co">#'   seconds = stats::rlnorm(100L),</span></span>
+<span><span class="co">#'   warned = stats::runif(100L) &lt; 0.1</span></span>
+<span><span class="co">#' )</span></span>
+<span><span class="co">#' plot_seconds(runs)</span></span>
+<span><span class="va">plot_seconds</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">runs</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">runs</span><span class="op">$</span><span class="va">status</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">runs</span><span class="op">$</span><span class="va">warned</span>, <span class="st">"Warned"</span>, <span class="st">"Converged"</span><span class="op">)</span>,</span>
+<span>    levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Converged"</span>, <span class="st">"Warned"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">runs</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">seconds</span>, fill <span class="op">=</span> <span class="va">status</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_histogram.html" class="external-link">geom_histogram</a></span><span class="op">(</span>bins <span class="op">=</span> <span class="fl">40L</span>, position <span class="op">=</span> <span class="st">"stack"</span>, color <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_grid.html" class="external-link">facet_grid</a></span><span class="op">(</span><span class="va">method</span> <span class="op">~</span> <span class="va">.</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_x_log10</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_fill_manual</a></span><span class="op">(</span></span>
+<span>      values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Converged <span class="op">=</span> <span class="va">colors</span><span class="op">[[</span><span class="st">"bars"</span><span class="op">]</span><span class="op">]</span>, Warned <span class="op">=</span> <span class="va">colors</span><span class="op">[[</span><span class="st">"warned"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>      drop <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>      name <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>    <span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
+<span>      x <span class="op">=</span> <span class="st">"Elapsed seconds per optimization run (log scale)"</span>,</span>
+<span>      y <span class="op">=</span> <span class="st">"Runs"</span></span>
+<span>    <span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu">theme_benchmark</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co">#' @title Table of convergence</span></span>
+<span><span class="co">#' @description Count the optimization runs of each method and the</span></span>
+<span><span class="co">#'   fraction that warned that the loss did not fall below the tolerance.</span></span>
+<span><span class="co">#' @param runs The `runs` element of the output of `run_benchmark()`.</span></span>
+<span><span class="co">#' @return A `knitr_kable` table.</span></span>
+<span><span class="co">#' @examples</span></span>
+<span><span class="co">#' runs &lt;- data.frame(</span></span>
+<span><span class="co">#'   method = in_order(rep(c("Unconstrained", "Constrained"), each = 4L)),</span></span>
+<span><span class="co">#'   seconds = 1,</span></span>
+<span><span class="co">#'   warned = c(FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE)</span></span>
+<span><span class="co">#' )</span></span>
+<span><span class="co">#' table_convergence(runs)</span></span>
+<span><span class="va">table_convergence</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">runs</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span></span>
+<span>    <span class="va">warned</span> <span class="op">~</span> <span class="va">method</span>,</span>
+<span>    data <span class="op">=</span> <span class="va">runs</span>,</span>
+<span>    FUN <span class="op">=</span> \<span class="op">(</span><span class="va">warned</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">warned</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">warned</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>      Method <span class="op">=</span> <span class="va">counts</span><span class="op">$</span><span class="va">method</span>,</span>
+<span>      Runs <span class="op">=</span> <span class="va">counts</span><span class="op">$</span><span class="va">warned</span><span class="op">[</span>, <span class="fl">1L</span><span class="op">]</span>,</span>
+<span>      `Fraction warned` <span class="op">=</span> <span class="fu">format_number</span><span class="op">(</span><span class="va">counts</span><span class="op">$</span><span class="va">warned</span><span class="op">[</span>, <span class="fl">2L</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>      check.names <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    align <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"l"</span>, <span class="st">"r"</span>, <span class="st">"r"</span><span class="op">)</span>,</span>
+<span>    row.names <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+</details><details><summary>
+Show code
+</summary><div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># One replication: sample the subgroups of data$patient from data$summary,</span></span>
+<span><span class="co"># then compare the hazard ratios of the sampled subgroups with their</span></span>
+<span><span class="co"># targets. Constrained samplers must reproduce the assumed counts.</span></span>
+<span><span class="va">replication</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">method</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">variables</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">variable</span><span class="op">)</span></span>
+<span>  <span class="va">sampled</span> <span class="op">&lt;-</span> <span class="va">method</span><span class="op">$</span><span class="fu">sample</span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">patient</span>, <span class="va">data</span><span class="op">$</span><span class="va">summary</span><span class="op">)</span></span>
+<span>  <span class="va">achieved</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_analysis_summary.html">group_analysis_summary</a></span><span class="op">(</span><span class="va">sampled</span>, <span class="va">variables</span><span class="op">)</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="va">method</span><span class="op">$</span><span class="va">constrained</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu">check_counts</span><span class="op">(</span><span class="va">achieved</span>, <span class="va">data</span><span class="op">$</span><span class="va">summary</span>, <span class="st">"sampled dataset"</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>estimates <span class="op">=</span> <span class="fu">compare_summary</span><span class="op">(</span><span class="va">data</span><span class="op">$</span><span class="va">summary</span>, <span class="va">achieved</span><span class="op">)</span>, runs <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="co"># Simulate a dataset whose true subgroups follow the model behind</span></span>
+<span><span class="co"># group_analysis_probability(), with prognostic effects gamma and treatment</span></span>
+<span><span class="co"># effects beta on the log hazard scale. Returns the patients without their</span></span>
+<span><span class="co"># subgroups and the summary statistics of the true subgroups.</span></span>
+<span><span class="va">simulate_dataset</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">gamma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.7</span><span class="op">)</span></span>
+<span>  <span class="va">beta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.8</span>, <span class="fl">0</span>, <span class="fl">0.5</span><span class="op">)</span></span>
+<span>  <span class="va">levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"low"</span>, <span class="st">"middle"</span>, <span class="st">"high"</span><span class="op">)</span></span>
+<span>  <span class="va">treatment</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1L</span>, <span class="fl">0.5</span><span class="op">)</span></span>
+<span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="va">n</span>, replace <span class="op">=</span> <span class="cn">TRUE</span>, prob <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">0.3</span>, <span class="fl">0.4</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">event_time</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0.1</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">gamma</span><span class="op">[</span><span class="va">x</span><span class="op">]</span> <span class="op">+</span> <span class="va">beta</span><span class="op">[</span><span class="va">x</span><span class="op">]</span> <span class="op">*</span> <span class="va">treatment</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">censor_time</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0</span>, <span class="fl">20</span><span class="op">)</span></span>
+<span>  <span class="va">patient</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_data_patient.html">group_data_patient</a></span><span class="op">(</span></span>
+<span>    <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>      arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">treatment</span> <span class="op">==</span> <span class="fl">1L</span>, <span class="st">"treatment"</span>, <span class="st">"control"</span><span class="op">)</span>,</span>
+<span>      time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin</a></span><span class="op">(</span><span class="va">event_time</span>, <span class="va">censor_time</span><span class="op">)</span>,</span>
+<span>      event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">event_time</span> <span class="op">&lt;=</span> <span class="va">censor_time</span><span class="op">)</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    arm <span class="op">=</span> <span class="st">"arm"</span>,</span>
+<span>    treatment <span class="op">=</span> <span class="st">"treatment"</span>,</span>
+<span>    time <span class="op">=</span> <span class="st">"time"</span>,</span>
+<span>    event <span class="op">=</span> <span class="st">"event"</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="va">truth</span> <span class="op">&lt;-</span> <span class="va">patient</span></span>
+<span>  <span class="va">truth</span><span class="op">$</span><span class="va">group</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">levels</span><span class="op">[</span><span class="va">x</span><span class="op">]</span>, levels <span class="op">=</span> <span class="va">levels</span><span class="op">)</span></span>
+<span>  <span class="va">summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/group_data_summary.html">group_data_summary</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/group_analysis_summary.html">group_analysis_summary</a></span><span class="op">(</span><span class="va">truth</span>, <span class="st">"group"</span><span class="op">)</span>,</span>
+<span>    variable <span class="op">=</span> <span class="st">"variable"</span>,</span>
+<span>    level <span class="op">=</span> <span class="st">"level"</span>,</span>
+<span>    patients <span class="op">=</span> <span class="st">"patients"</span>,</span>
+<span>    events <span class="op">=</span> <span class="st">"events"</span>,</span>
+<span>    hazard_ratio <span class="op">=</span> <span class="st">"hazard_ratio"</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>patient <span class="op">=</span> <span class="va">patient</span>, summary <span class="op">=</span> <span class="va">summary</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
 </details>
 </div>
@@ -274,178 +603,19 @@ Show code
 <h2 id="colon-cancer-example">Colon cancer example<a class="anchor" aria-label="anchor" href="#colon-cancer-example"></a>
 </h2>
 <p>We draw 2000 sampled datasets with each sampler.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">colon</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  patient <span class="op">=</span> <span class="fu"><a href="../reference/group_data_patient.html">group_data_patient</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="../reference/group_example_patient.html">group_example_patient</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>    arm <span class="op">=</span> <span class="st">"arm"</span>,</span>
-<span>    treatment <span class="op">=</span> <span class="st">"Lev+5FU"</span>,</span>
-<span>    time <span class="op">=</span> <span class="st">"time"</span>,</span>
-<span>    event <span class="op">=</span> <span class="st">"event"</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  summary <span class="op">=</span> <span class="fu"><a href="../reference/group_data_summary.html">group_data_summary</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="../reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>    variable <span class="op">=</span> <span class="st">"variable"</span>,</span>
-<span>    level <span class="op">=</span> <span class="st">"level"</span>,</span>
-<span>    patients <span class="op">=</span> <span class="st">"patients"</span>,</span>
-<span>    log_hazard_ratio <span class="op">=</span> <span class="st">"log_hazard_ratio"</span>,</span>
-<span>    standard_error <span class="op">=</span> <span class="st">"standard_error"</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">colon</span> <span class="op">&lt;-</span> <span class="fu">example_colon</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">colon_results</span> <span class="op">&lt;-</span> <span class="fu">benchmark</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">colon</span><span class="op">)</span>, reps <span class="op">=</span> <span class="va">colon_reps</span><span class="op">)</span></span></code></pre></div>
-<table style="width:100%;" class="table">
-<colgroup>
-<col width="13%">
-<col width="15%">
-<col width="13%">
-<col width="11%">
-<col width="16%">
-<col width="9%">
-<col width="7%">
-<col width="13%">
-</colgroup>
-<thead><tr class="header">
-<th align="left">Sampler</th>
-<th align="left">Subgroup</th>
-<th align="right">Target log HR</th>
-<th align="right">Mean log HR</th>
-<th align="right">Log HR difference</th>
-<th align="right">Target SE</th>
-<th align="right">Mean SE</th>
-<th align="right">SE difference</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">Unconstrained</td>
-<td align="left">age: under 60</td>
-<td align="right">-0.169</td>
-<td align="right">-0.169</td>
-<td align="right">0.001</td>
-<td align="right">0.178</td>
-<td align="right">0.170</td>
-<td align="right">-0.008</td>
-</tr>
-<tr class="even">
-<td align="left">Unconstrained</td>
-<td align="left">age: 60 or over</td>
-<td align="right">-0.546</td>
-<td align="right">-0.560</td>
-<td align="right">-0.014</td>
-<td align="right">0.160</td>
-<td align="right">0.168</td>
-<td align="right">0.008</td>
-</tr>
-<tr class="odd">
-<td align="left">Unconstrained</td>
-<td align="left">node4: no</td>
-<td align="right">-0.417</td>
-<td align="right">-0.402</td>
-<td align="right">0.015</td>
-<td align="right">0.153</td>
-<td align="right">0.140</td>
-<td align="right">-0.013</td>
-</tr>
-<tr class="even">
-<td align="left">Unconstrained</td>
-<td align="left">node4: yes</td>
-<td align="right">-0.312</td>
-<td align="right">-0.296</td>
-<td align="right">0.016</td>
-<td align="right">0.190</td>
-<td align="right">0.228</td>
-<td align="right">0.038</td>
-</tr>
-<tr class="odd">
-<td align="left">Unconstrained</td>
-<td align="left">sex: female</td>
-<td align="right">-0.147</td>
-<td align="right">-0.133</td>
-<td align="right">0.015</td>
-<td align="right">0.162</td>
-<td align="right">0.159</td>
-<td align="right">-0.003</td>
-</tr>
-<tr class="even">
-<td align="left">Unconstrained</td>
-<td align="left">sex: male</td>
-<td align="right">-0.656</td>
-<td align="right">-0.656</td>
-<td align="right">-8.33e-05</td>
-<td align="right">0.179</td>
-<td align="right">0.181</td>
-<td align="right">0.003</td>
-</tr>
-<tr class="odd">
-<td align="left">Constrained</td>
-<td align="left">age: under 60</td>
-<td align="right">-0.169</td>
-<td align="right">-0.172</td>
-<td align="right">-0.003</td>
-<td align="right">0.178</td>
-<td align="right">0.170</td>
-<td align="right">-0.008</td>
-</tr>
-<tr class="even">
-<td align="left">Constrained</td>
-<td align="left">age: 60 or over</td>
-<td align="right">-0.546</td>
-<td align="right">-0.556</td>
-<td align="right">-0.010</td>
-<td align="right">0.160</td>
-<td align="right">0.168</td>
-<td align="right">0.008</td>
-</tr>
-<tr class="odd">
-<td align="left">Constrained</td>
-<td align="left">node4: no</td>
-<td align="right">-0.417</td>
-<td align="right">-0.399</td>
-<td align="right">0.017</td>
-<td align="right">0.153</td>
-<td align="right">0.140</td>
-<td align="right">-0.013</td>
-</tr>
-<tr class="even">
-<td align="left">Constrained</td>
-<td align="left">node4: yes</td>
-<td align="right">-0.312</td>
-<td align="right">-0.305</td>
-<td align="right">0.008</td>
-<td align="right">0.190</td>
-<td align="right">0.228</td>
-<td align="right">0.038</td>
-</tr>
-<tr class="odd">
-<td align="left">Constrained</td>
-<td align="left">sex: female</td>
-<td align="right">-0.147</td>
-<td align="right">-0.140</td>
-<td align="right">0.007</td>
-<td align="right">0.162</td>
-<td align="right">0.160</td>
-<td align="right">-0.003</td>
-</tr>
-<tr class="even">
-<td align="left">Constrained</td>
-<td align="left">sex: male</td>
-<td align="right">-0.656</td>
-<td align="right">-0.646</td>
-<td align="right">0.010</td>
-<td align="right">0.179</td>
-<td align="right">0.181</td>
-<td align="right">0.002</td>
-</tr>
-</tbody>
-</table>
+<span><span class="va">colon_results</span> <span class="op">&lt;-</span> <span class="fu">run_benchmark</span><span class="op">(</span></span>
+<span>  <span class="fu">benchmark_methods</span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  reps <span class="op">=</span> <span class="va">colon_reps</span>,</span>
+<span>  replication <span class="op">=</span> \<span class="op">(</span><span class="va">method</span><span class="op">)</span> <span class="fu">replication</span><span class="op">(</span><span class="va">method</span>, <span class="va">colon</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="benchmarks_sampling_figures/colon-plot-1.png" alt="Grid of dot-and-interval panels. Columns are the log hazard ratio and its standard error, rows are the samplers, and each panel has one horizontal interval per colon subgroup level, plotted as estimate minus target with a vertical reference line at zero."><p class="caption">
-Colon cancer example: estimate minus target for each subgroup level,
-quantity, and sampler. Points are means over the sampled datasets, and
-bars span quantile intervals of the sampled datasets. A point on the
-vertical line at zero means the sampled datasets reproduce the target on
-average.
+<img src="benchmarks_sampling_figures/colon-plot-1.png" alt="Grid of histograms with one row per colon subgroup level and one column per sampler. Each histogram shows the hazard ratio of each sampled dataset minus its target, with a solid gray line at zero and a dashed line at the mean."><p class="caption">
+Colon cancer example: hazard ratio of each sampled dataset minus its
+target, for each subgroup level and sampler. The solid gray line marks
+zero, and the dashed line marks the mean.
 </p>
 </div>
 </div>
@@ -453,108 +623,27 @@ average.
 <h2 id="simulated-example">Simulated example<a class="anchor" aria-label="anchor" href="#simulated-example"></a>
 </h2>
 <p>We simulate 50 datasets and draw 200 sampled datasets from each with
-each sampler. Each estimate is compared with the target of the simulated
-dataset it was sampled from, and the results pool all simulated
+each sampler. Each sampled dataset is compared with the targets of its
+own simulated dataset, and the histograms pool all simulated
 datasets.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="va">simulated</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span></span>
-<span>  <span class="va">simulated_datasets</span>,</span>
-<span>  <span class="fu">simulate_dataset</span><span class="op">(</span><span class="va">simulated_patients</span><span class="op">)</span>,</span>
-<span>  simplify <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">simulated_results</span> <span class="op">&lt;-</span> <span class="fu">benchmark</span><span class="op">(</span><span class="va">simulated</span>, reps <span class="op">=</span> <span class="va">simulated_reps</span><span class="op">)</span></span></code></pre></div>
-<table class="table">
-<colgroup>
-<col width="13%">
-<col width="13%">
-<col width="13%">
-<col width="11%">
-<col width="17%">
-<col width="9%">
-<col width="7%">
-<col width="13%">
-</colgroup>
-<thead><tr class="header">
-<th align="left">Sampler</th>
-<th align="left">Subgroup</th>
-<th align="right">Target log HR</th>
-<th align="right">Mean log HR</th>
-<th align="right">Log HR difference</th>
-<th align="right">Target SE</th>
-<th align="right">Mean SE</th>
-<th align="right">SE difference</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">Unconstrained</td>
-<td align="left">group: low</td>
-<td align="right">-0.805</td>
-<td align="right">-0.806</td>
-<td align="right">-4.71e-04</td>
-<td align="right">0.057</td>
-<td align="right">0.057</td>
-<td align="right">-4.02e-06</td>
-</tr>
-<tr class="even">
-<td align="left">Unconstrained</td>
-<td align="left">group: middle</td>
-<td align="right">-0.003</td>
-<td align="right">-0.002</td>
-<td align="right">0.001</td>
-<td align="right">0.049</td>
-<td align="right">0.049</td>
-<td align="right">-1.71e-05</td>
-</tr>
-<tr class="odd">
-<td align="left">Unconstrained</td>
-<td align="left">group: high</td>
-<td align="right">0.497</td>
-<td align="right">0.499</td>
-<td align="right">0.001</td>
-<td align="right">0.040</td>
-<td align="right">0.040</td>
-<td align="right">3.96e-05</td>
-</tr>
-<tr class="even">
-<td align="left">Constrained</td>
-<td align="left">group: low</td>
-<td align="right">-0.805</td>
-<td align="right">-0.799</td>
-<td align="right">0.007</td>
-<td align="right">0.057</td>
-<td align="right">0.056</td>
-<td align="right">-9.40e-05</td>
-</tr>
-<tr class="odd">
-<td align="left">Constrained</td>
-<td align="left">group: middle</td>
-<td align="right">-0.003</td>
-<td align="right">-0.003</td>
-<td align="right">6.27e-05</td>
-<td align="right">0.049</td>
-<td align="right">0.049</td>
-<td align="right">-2.11e-05</td>
-</tr>
-<tr class="even">
-<td align="left">Constrained</td>
-<td align="left">group: high</td>
-<td align="right">0.497</td>
-<td align="right">0.494</td>
-<td align="right">-0.003</td>
-<td align="right">0.040</td>
-<td align="right">0.040</td>
-<td align="right">4.62e-05</td>
-</tr>
-</tbody>
-</table>
+<span><span class="va">simulated_estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">simulated_datasets</span><span class="op">)</span>, \<span class="op">(</span><span class="va">dataset</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">data</span> <span class="op">&lt;-</span> <span class="fu">simulate_dataset</span><span class="op">(</span><span class="va">simulated_patients</span><span class="op">)</span></span>
+<span>  <span class="va">results</span> <span class="op">&lt;-</span> <span class="fu">run_benchmark</span><span class="op">(</span></span>
+<span>    <span class="fu">benchmark_methods</span><span class="op">(</span><span class="op">)</span>,</span>
+<span>    reps <span class="op">=</span> <span class="va">simulated_reps</span>,</span>
+<span>    replication <span class="op">=</span> \<span class="op">(</span><span class="va">method</span><span class="op">)</span> <span class="fu">replication</span><span class="op">(</span><span class="va">method</span>, <span class="va">data</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>dataset <span class="op">=</span> <span class="va">dataset</span>, <span class="va">results</span><span class="op">$</span><span class="va">estimates</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">simulated_estimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">simulated_estimates</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="benchmarks_sampling_figures/simulated-plot-1.png" alt="Grid of dot-and-interval panels. Columns are the log hazard ratio and its standard error, rows are the samplers, and each panel has one horizontal interval per level of the simulated subgroup variable, plotted as estimate minus target with a vertical reference line at zero."><p class="caption">
-Simulated example: estimate minus target for each subgroup level,
-quantity, and sampler, pooled over all simulated datasets. Points are
-means over the sampled datasets, and bars span quantile intervals of the
-sampled datasets. A point on the vertical line at zero means the sampled
-datasets reproduce the target on average.
+<img src="benchmarks_sampling_figures/simulated-plot-1.png" alt="Grid of histograms with one row per level of the simulated subgroup variable and one column per sampler. Each histogram shows the hazard ratio of each sampled dataset minus its target, pooled over all simulated datasets, with a solid gray line at zero and a dashed line at the mean."><p class="caption">
+Simulated example: hazard ratio of each sampled dataset minus its
+target, for each subgroup level and sampler, pooled over all simulated
+datasets. The solid gray line marks zero, and the dashed line marks the
+mean.
 </p>
 </div>
 </div>

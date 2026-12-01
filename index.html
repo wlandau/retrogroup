@@ -34,7 +34,7 @@
 
     <a class="navbar-brand me-2" href="index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,10 +89,17 @@
 <li><a href="https://wlandau.github.io/retrogroup/articles/optimization.html">Optimizing subgroup levels</a></li>
 </ul>
 </li>
-<li>Benchmarks
+<li>Verification
 <ul>
 <li><a href="https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html">Sampling benchmarks</a></li>
 <li><a href="https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html">Optimization benchmarks</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/prognostic.html">Prognostic benchmarks</a></li>
+</ul>
+</li>
+<li>Appendix
+<ul>
+<li><a href="https://wlandau.github.io/retrogroup/articles/events.html">Approximating event counts</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/estimates.html">Estimates of unknown model parameters</a></li>
 </ul>
 </li>
 </ul>
@@ -100,7 +107,7 @@
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<p>A typical workflow has four steps: gather the patient-level data and the published subgroup statistics, convert them to the standard format of <code>retrogroup</code>, sample subgroup membership for each patient, and optionally optimize the sampled subgroups to match the published statistics.</p>
+<p>A typical workflow has four steps: gather the patient-level data and the published subgroup statistics, convert them to the standard format of <code>retrogroup</code>, sample subgroup membership for each patient, and optionally optimize the sampled subgroups to match the assumed statistics.</p>
 <div class="section level3">
 <h3 id="example-data">Example data<a class="anchor" aria-label="anchor" href="#example-data"></a>
 </h3>
@@ -122,23 +129,23 @@
 <span><span class="co">#&gt;  9 Lev+5FU  3309     0</span></span>
 <span><span class="co">#&gt; 10 Obs      2085     1</span></span>
 <span><span class="co">#&gt; # ℹ 609 more rows</span></span></code></pre></div>
-<p><code><a href="reference/group_example_summary.html">group_example_summary()</a></code> returns subgroup statistics like the ones a publication would report. For each level of age, nodal status, and sex, it gives the number of patients and the log hazard ratio (with standard error) of treatment versus control.</p>
+<p><code><a href="reference/group_example_summary.html">group_example_summary()</a></code> returns subgroup statistics like the ones a publication would report. For each level of age, nodal status, and sex, it gives the number of patients, the number of events, the hazard ratio of treatment versus control, and the 95% confidence interval of the hazard ratio.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; # A tibble: 6 × 5</span></span>
-<span><span class="co">#&gt;   variable level      patients log_hazard_ratio standard_error</span></span>
-<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;            &lt;dbl&gt;          &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 age      under 60        280           -0.169          0.178</span></span>
-<span><span class="co">#&gt; 2 age      60 or over      339           -0.546          0.160</span></span>
-<span><span class="co">#&gt; 3 node4    no              453           -0.417          0.153</span></span>
-<span><span class="co">#&gt; 4 node4    yes             166           -0.312          0.190</span></span>
-<span><span class="co">#&gt; 5 sex      female          312           -0.147          0.162</span></span>
-<span><span class="co">#&gt; 6 sex      male            307           -0.656          0.179</span></span></code></pre></div>
+<span><span class="co">#&gt; # A tibble: 6 × 7</span></span>
+<span><span class="co">#&gt;   variable level      patients events hazard_ratio lower upper</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;  &lt;int&gt;        &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 age      under 60        280    129        0.844 0.596 1.20 </span></span>
+<span><span class="co">#&gt; 2 age      60 or over      339    162        0.579 0.423 0.792</span></span>
+<span><span class="co">#&gt; 3 node4    no              453    177        0.659 0.489 0.889</span></span>
+<span><span class="co">#&gt; 4 node4    yes             166    114        0.732 0.505 1.06 </span></span>
+<span><span class="co">#&gt; 5 sex      female          312    152        0.863 0.628 1.19 </span></span>
+<span><span class="co">#&gt; 6 sex      male            307    139        0.519 0.365 0.737</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="pre-processing">Pre-processing<a class="anchor" aria-label="anchor" href="#pre-processing"></a>
 </h3>
-<p><code><a href="reference/group_data_patient.html">group_data_patient()</a></code> and <code><a href="reference/group_data_summary.html">group_data_summary()</a></code> check the input data for consistency and convert it to the standard format the rest of the package expects. You supply the column names of your own data and state which study arm is the treatment arm.</p>
+<p><code><a href="reference/group_data_patient.html">group_data_patient()</a></code> and <code><a href="reference/group_data_summary.html">group_data_summary()</a></code> check the input data for consistency and convert it to the standard format the rest of the package expects. You supply the column names of your own data and state which study arm is the treatment arm. In the summary, the patient counts must add up to the number of patients in the patient-level data for every subgroup variable.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_data_patient.html">group_data_patient</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="reference/group_example_patient.html">group_example_patient</a></span><span class="op">(</span><span class="op">)</span>,</span>
@@ -153,18 +160,51 @@
 <span>  variable <span class="op">=</span> <span class="st">"variable"</span>,</span>
 <span>  level <span class="op">=</span> <span class="st">"level"</span>,</span>
 <span>  patients <span class="op">=</span> <span class="st">"patients"</span>,</span>
-<span>  log_hazard_ratio <span class="op">=</span> <span class="st">"log_hazard_ratio"</span>,</span>
-<span>  standard_error <span class="op">=</span> <span class="st">"standard_error"</span></span>
+<span>  events <span class="op">=</span> <span class="st">"events"</span>,</span>
+<span>  hazard_ratio <span class="op">=</span> <span class="st">"hazard_ratio"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="event-counts-optional">Event counts (optional)<a class="anchor" aria-label="anchor" href="#event-counts-optional"></a>
+</h3>
+<p>Some publications report confidence intervals of the subgroup hazard ratios, but not the subgroup event counts. In that case, <code><a href="reference/group_data_events.html">group_data_events()</a></code> can approximate the event counts from the confidence bounds. First, call <code><a href="reference/group_data_summary.html">group_data_summary()</a></code> with <code>events = NULL</code> to skip the event counts.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">summary_no_events</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_data_summary.html">group_data_summary</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  variable <span class="op">=</span> <span class="st">"variable"</span>,</span>
+<span>  level <span class="op">=</span> <span class="st">"level"</span>,</span>
+<span>  patients <span class="op">=</span> <span class="st">"patients"</span>,</span>
+<span>  events <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  hazard_ratio <span class="op">=</span> <span class="st">"hazard_ratio"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Then pass the lower and upper confidence bounds of each hazard ratio to <code><a href="reference/group_data_events.html">group_data_events()</a></code>. It returns a new summary object with approximate event counts.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">summary_approximate</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_data_events.html">group_data_events</a></span><span class="op">(</span></span>
+<span>  <span class="va">patient</span>,</span>
+<span>  <span class="va">summary_no_events</span>,</span>
+<span>  lower <span class="op">=</span> <span class="fu"><a href="reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">lower</span>,</span>
+<span>  upper <span class="op">=</span> <span class="fu"><a href="reference/group_example_summary.html">group_example_summary</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">upper</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">summary_approximate</span></span>
+<span><span class="co">#&gt; # A tibble: 6 × 5</span></span>
+<span><span class="co">#&gt;   variable level      patients events hazard_ratio</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;  &lt;int&gt;        &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 age      under 60        280    131        0.844</span></span>
+<span><span class="co">#&gt; 2 age      60 or over      339    160        0.579</span></span>
+<span><span class="co">#&gt; 3 node4    no              453    176        0.659</span></span>
+<span><span class="co">#&gt; 4 node4    yes             166    115        0.732</span></span>
+<span><span class="co">#&gt; 5 sex      female          312    159        0.863</span></span>
+<span><span class="co">#&gt; 6 sex      male            307    132        0.519</span></span></code></pre></div>
+<p>The approximate event counts are close to the true counts in <code>summary</code>, but they are not exact. Choosing event counts is a decision about the reconstruction, so please disclose the counts used and how they were chosen. See <a href="https://wlandau.github.io/retrogroup/articles/events.html">Approximating event counts</a> for the method. The rest of this example uses <code>summary</code>, which has the true event counts.</p>
 </div>
 <div class="section level3">
 <h3 id="sampling">Sampling<a class="anchor" aria-label="anchor" href="#sampling"></a>
 </h3>
-<p><code><a href="reference/group_sample_unconstrained.html">group_sample_unconstrained()</a></code> estimates<a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;via &lt;code&gt;&lt;a href=&quot;reference/group_analysis_probability.html&quot;&gt;group_analysis_probability()&lt;/a&gt;&lt;/code&gt;&lt;/p&gt;"><sup>1</sup></a> the posterior probability that each patient belongs to each subgroup level, then samples a subgroup level independently for each patient. <code><a href="reference/group_sample_constrained.html">group_sample_constrained()</a></code> is similar, but it ensures that the number of patients in each subgroup level exactly matches the respective count in <code>summary$patients</code>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p><code><a href="reference/group_sample_unconstrained.html">group_sample_unconstrained()</a></code> estimates<a class="footnote-ref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;via &lt;code&gt;&lt;a href=&quot;reference/group_analysis_probability.html&quot;&gt;group_analysis_probability()&lt;/a&gt;&lt;/code&gt;&lt;/p&gt;"><sup>1</sup></a> the posterior probability that each patient belongs to each subgroup level, then samples a subgroup level independently for each patient. <code><a href="reference/group_sample_constrained.html">group_sample_constrained()</a></code> is similar, but it ensures that the number of patients in each subgroup level exactly matches <code>summary$patients</code>.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
 <span><span class="va">sample</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_sample_constrained.html">group_sample_constrained</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">summary</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sample</span></span>
 <span><span class="co">#&gt; # A tibble: 619 × 6</span></span>
 <span><span class="co">#&gt;    treatment  time event age        node4 sex   </span></span>
@@ -175,52 +215,97 @@
 <span><span class="co">#&gt;  4         1   293     1 60 or over no    male  </span></span>
 <span><span class="co">#&gt;  5         0   659     1 60 or over no    male  </span></span>
 <span><span class="co">#&gt;  6         1  1767     1 under 60   no    male  </span></span>
-<span><span class="co">#&gt;  7         0  3192     0 60 or over yes   female</span></span>
+<span><span class="co">#&gt;  7         0  3192     0 60 or over no    female</span></span>
 <span><span class="co">#&gt;  8         1  3308     0 60 or over no    female</span></span>
 <span><span class="co">#&gt;  9         1  3309     0 60 or over no    male  </span></span>
 <span><span class="co">#&gt; 10         0  2085     1 60 or over no    female</span></span>
 <span><span class="co">#&gt; # ℹ 609 more rows</span></span></code></pre></div>
-<p>Each sampled dataset is one random draw, so its subgroup hazard ratios differ somewhat from the published ones. Across many draws, however, they match the published log hazard ratios on average. The <a href="https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html">sampling benchmarks</a> show this for both the colon cancer example and simulated data.</p>
-<p>The model has no prognostic effect, so sampled subgroup levels are not (on average) associated with the disease’s natural history, and sampled datasets should not be used for covariate adjustment.</p>
+<p>Each sampled dataset is one random draw, so its subgroup hazard ratios differ somewhat from the assumed ones. Across many draws, however, they match the assumed hazard ratios on average. The <a href="https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html">sampling benchmarks</a> show this for both the colon cancer example and simulated data.</p>
+<p>The model includes a prognostic effect for each subgroup level, estimated from the assumed event counts, but the sampled event counts are not guaranteed to match <code>summary$events</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="optimization">Optimization<a class="anchor" aria-label="anchor" href="#optimization"></a>
 </h3>
-<p>Optimization refines a single sampled dataset so that its subgroup hazard ratios match the published ones. <code><a href="reference/group_optimize_unconstrained.html">group_optimize_unconstrained()</a></code> starts from the output of <code><a href="reference/group_sample_unconstrained.html">group_sample_unconstrained()</a></code> and moves one patient at a time to the subgroup level that best reduces the discrepancy. <code><a href="reference/group_optimize_constrained.html">group_optimize_constrained()</a></code> starts from the output of <code><a href="reference/group_sample_constrained.html">group_sample_constrained()</a></code> and swaps the subgroup levels of pairs of patients, so the number of patients in each subgroup level never changes.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<p>Optimization refines a single sampled dataset so that its subgroup hazard ratios match the assumed ones. Optimization proposes two kinds of moves: a flip moves one patient to the subgroup level that best reduces the discrepancy, and a swap exchanges the subgroup levels of two patients. <code><a href="reference/group_optimize_unconstrained.html">group_optimize_unconstrained()</a></code> starts from the output of <code><a href="reference/group_sample_unconstrained.html">group_sample_unconstrained()</a></code> and mixes flips and swaps. <code><a href="reference/group_optimize_constrained.html">group_optimize_constrained()</a></code> starts from the output of <code><a href="reference/group_sample_constrained.html">group_sample_constrained()</a></code> and uses only swaps, so the number of patients in each subgroup level never changes. Both optimizers target hazard ratios only, so the event counts are not guaranteed to match <code>summary$events</code>.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
-<span><span class="va">optimized</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_optimize_constrained.html">group_optimize_constrained</a></span><span class="op">(</span></span>
-<span>  <span class="va">sample</span>,</span>
-<span>  <span class="va">summary</span>,</span>
-<span>  iterations <span class="op">=</span> <span class="fl">10000L</span>,</span>
-<span>  tolerance <span class="op">=</span> <span class="fl">4e-5</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">optimized</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/group_optimize_constrained.html">group_optimize_constrained</a></span><span class="op">(</span><span class="va">sample</span>, <span class="va">summary</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="reference/group_analysis_summary.html">group_analysis_summary()</a></code> computes the subgroup statistics of a patient-level dataset.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/group_analysis_summary.html">group_analysis_summary</a></span><span class="op">(</span><span class="va">optimized</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A tibble: 6 × 5</span></span>
-<span><span class="co">#&gt;   variable level      patients log_hazard_ratio standard_error</span></span>
-<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;            &lt;dbl&gt;          &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 age      under 60        280           -0.168          0.174</span></span>
-<span><span class="co">#&gt; 2 age      60 or over      339           -0.545          0.163</span></span>
-<span><span class="co">#&gt; 3 node4    no              453           -0.416          0.150</span></span>
-<span><span class="co">#&gt; 4 node4    yes             166           -0.314          0.195</span></span>
-<span><span class="co">#&gt; 5 sex      female          312           -0.149          0.158</span></span>
-<span><span class="co">#&gt; 6 sex      male            307           -0.656          0.183</span></span></code></pre></div>
-<p>The optimized dataset matches the published counts, log hazard ratios, and standard errors in <code>summary</code>.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt;   variable level      patients events hazard_ratio</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;  &lt;int&gt;        &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 age      under 60        280    125        0.845</span></span>
+<span><span class="co">#&gt; 2 age      60 or over      339    166        0.579</span></span>
+<span><span class="co">#&gt; 3 node4    no              453    174        0.660</span></span>
+<span><span class="co">#&gt; 4 node4    yes             166    117        0.732</span></span>
+<span><span class="co">#&gt; 5 sex      female          312    157        0.863</span></span>
+<span><span class="co">#&gt; 6 sex      male            307    134        0.520</span></span></code></pre></div>
+<p>The optimized dataset matches the assumed patient counts and hazard ratios in <code>summary</code>.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">summary</span></span>
 <span><span class="co">#&gt; # A tibble: 6 × 5</span></span>
-<span><span class="co">#&gt;   variable level      patients log_hazard_ratio standard_error</span></span>
-<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;            &lt;dbl&gt;          &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 age      under 60        280           -0.169          0.178</span></span>
-<span><span class="co">#&gt; 2 age      60 or over      339           -0.546          0.160</span></span>
-<span><span class="co">#&gt; 3 node4    no              453           -0.417          0.153</span></span>
-<span><span class="co">#&gt; 4 node4    yes             166           -0.312          0.190</span></span>
-<span><span class="co">#&gt; 5 sex      female          312           -0.147          0.162</span></span>
-<span><span class="co">#&gt; 6 sex      male            307           -0.656          0.179</span></span></code></pre></div>
-<p>If the published standard errors are supplied, optimization introduces prognostic information, but only indirectly, through the association between standard errors and event counts. The statistician running the analyses should investigate this indirect prognostic information before using optimized datasets for covariate adjustment.</p>
+<span><span class="co">#&gt;   variable level      patients events hazard_ratio</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;         &lt;int&gt;  &lt;int&gt;        &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 age      under 60        280    129        0.844</span></span>
+<span><span class="co">#&gt; 2 age      60 or over      339    162        0.579</span></span>
+<span><span class="co">#&gt; 3 node4    no              453    177        0.659</span></span>
+<span><span class="co">#&gt; 4 node4    yes             166    114        0.732</span></span>
+<span><span class="co">#&gt; 5 sex      female          312    152        0.863</span></span>
+<span><span class="co">#&gt; 6 sex      male            307    139        0.519</span></span></code></pre></div>
+<p>Optimization targets the hazard ratios of treatment versus control only. It does not reproduce the timing of events within the subgroup levels of the original data. We make no claims about the prognostic information of optimized subgroups, but the <a href="https://wlandau.github.io/retrogroup/articles/prognostic.html">prognostic benchmarks</a> examine it empirically. A reconstructed dataset is not the original data, and the statistician who uses it in an analysis, for example for covariate adjustment, is responsible for the consequences.</p>
 <p>See <a href="https://wlandau.github.io/retrogroup/articles/optimization.html">Optimizing subgroup levels</a> for the method and the <a href="https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html">optimization benchmarks</a> for its performance.</p>
+</div>
+</div>
+<div class="section level2">
+<h2 id="code-of-conduct">Code of conduct<a class="anchor" aria-label="anchor" href="#code-of-conduct"></a>
+</h2>
+<p>Please note that this package is released with a <a href="CODE_OF_CONDUCT.html">Contributor Code of Conduct</a>.</p>
+</div>
+<div class="section level2">
+<h2 id="ai-usage">AI usage<a class="anchor" aria-label="anchor" href="#ai-usage"></a>
+</h2>
+<p>This package was designed and implemented with the help of generative AI. The human author used Claude Fable 5.2 to search for the statistical resources that serve as the foundation of the methodology (including but not limited to Rodríguez (2010), Lin (2007), and Klein and Moeschberger (2003)) and discuss their contents. Then, the human author wrote almost all the primary methodology vignettes from scratch, with only a light touch of GitHub Copilot (powered by Claude Sonnet 5) just to catch spelling and notation errors:</p>
+<ul>
+<li><a href="https://wlandau.github.io/retrogroup/articles/framing.html">The motivating problem</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/model.html">The model and posterior</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/sampling.html">Sampling subgroups</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/events.html">Approximating event counts</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/estimates.html">Estimates of unknown model parameters</a></li>
+</ul>
+<p>The remaining vignettes were drafted by Claude Fable 5.2 and Claude Opus 5.5, then carefully reviewed by the human author for correctness and consistency:</p>
+<ul>
+<li><a href="https://wlandau.github.io/retrogroup/#usage">The usage guide</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/optimization.html">Optimizing subgroup levels</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/benchmarks_sampling.html">Sampling benchmarks</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/benchmarks_optimization.html">Optimization benchmarks</a></li>
+<li><a href="https://wlandau.github.io/retrogroup/articles/prognostic.html">Prognostic benchmarks</a></li>
+</ul>
+<p>The vignettes dictate every part of the method from a combination of first principles and explicitly cited sources. Together, they form a complete specification of all the methods and algorithms implemented in the package, with the exception of <code>retrogroup:::analysis_fit()</code>, which is already specified by Efron (1977) and tested extensively in <code>tests/testthat/test-analysis_fit.R</code> against <code>survival::coxph(ties = "efron")</code>, tests thoroughly reviewed by the human author. Using the vignettes and Efron (1977) as guides, Claude Opus 5.5 with Claude Code version 2.1.326 implemented the remaining functions, function documentation pages, and tests of the package, which were then carefully reviewed by the human author for correctness and consistency. The human author takes full responsibility for the correctness and consistency of the statistical methodology and its implementation.</p>
+</div>
+<div class="section level2">
+<h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
+</h2>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"targets"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
+</h2>
+<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="ref-efron1977" class="csl-entry">
+Efron, Bradley. 1977. “The Efficiency of <span class="nocase">Cox’s</span> Likelihood Function for Censored Data.” <em>Journal of the American Statistical Association</em> 72 (359): 557–65. <a href="https://doi.org/10.1080/01621459.1977.10480613" class="external-link uri">https://doi.org/10.1080/01621459.1977.10480613</a>.
+</div>
+<div id="ref-klein2003" class="csl-entry">
+Klein, John P., and Melvin L. Moeschberger. 2003. <em>Survival Analysis: Techniques for Censored and Truncated Data</em>. 2nd ed. Statistics for Biology and Health. Springer. <a href="https://doi.org/10.1007/b97377" class="external-link uri">https://doi.org/10.1007/b97377</a>.
+</div>
+<div id="ref-lin2007" class="csl-entry">
+Lin, D. Y. 2007. “On the Breslow Estimator.” <em>Lifetime Data Analysis</em> 13 (4): 471–80. <a href="https://doi.org/10.1007/s10985-007-9048-y" class="external-link uri">https://doi.org/10.1007/s10985-007-9048-y</a>.
+</div>
+<div id="ref-rodriguez2010" class="csl-entry">
+Rodríguez, Germán. 2010. <em>Parametric Survival Models</em>. <a href="https://grodri.github.io/survival/ParametricSurvival.pdf" class="external-link uri">https://grodri.github.io/survival/ParametricSurvival.pdf</a>.
+</div>
 </div>
 </div>
 </div>
@@ -245,6 +330,7 @@
 <div class="community">
 <h2 data-toc-skip>Community</h2>
 <ul class="list-unstyled">
+<li><a href="CONTRIBUTING.html">Contributing guide</a></li>
 <li><a href="CODE_OF_CONDUCT.html">Code of conduct</a></li>
 </ul>
 </div>

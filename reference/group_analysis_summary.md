@@ -1,8 +1,8 @@
-# Subgroup-level hazard ratios
+# Subgroup-level statistics
 
-Compute the number of patients, the log hazard ratio, and its standard
-error in each level of each subgroup variable of a patient-level
-dataset.
+Compute the number of patients, the number of events, and the hazard
+ratio of treatment versus control in each level of each subgroup
+variable of a patient-level dataset.
 
 ## Usage
 
@@ -37,10 +37,8 @@ group_analysis_summary(
 
 ## Value
 
-A tibble in the format of the output of
-[`group_data_summary()`](https://wlandau.github.io/retrogroup/reference/group_data_summary.md),
-with one row per subgroup level, ordered by subgroup variable as in
-`variables` and then by level, and the following columns:
+A tibble with one row per subgroup level, ordered by subgroup variable
+as in `variables` and then by level, and the following columns:
 
 - `variable`: character, name of the subgroup variable.
 
@@ -48,27 +46,37 @@ with one row per subgroup level, ordered by subgroup variable as in
 
 - `patients`: integer, number of patients in the subgroup level.
 
-- `log_hazard_ratio`: numeric, estimated log hazard ratio of treatment
-  versus control in the subgroup level.
+- `events`: integer, number of events in the subgroup level.
 
-- `standard_error`: numeric, standard error of the log hazard ratio.
+- `hazard_ratio`: numeric, estimated hazard ratio of treatment versus
+  control in the subgroup level, or `NA` if the model cannot be fit.
 
 ## Details
 
 For each level of each subgroup variable, `group_analysis_summary()`
-fits a Cox proportional hazards model by partial likelihood to the
-patients in that level, with treatment as the only covariate and the
-Efron method for ties, as in
-[`survival::coxph()`](https://rdrr.io/pkg/survival/man/coxph.html). The
-log hazard ratio is the estimated coefficient of treatment versus
-control, and the standard error is on the log hazard ratio scale. These
-are the observed statistics \\\hat\beta_k(x)\\ and \\\hat\sigma_k(x)\\
-of the "Loss function" section of
+counts the patients and events in that level. These are the quantities
+\\n_k\\ and \\e_k\\ of
+[`vignette("framing", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/framing.md),
+computed from the subgroup assignments in `patient` instead of assumed.
+
+`group_analysis_summary()` also fits a Cox proportional hazards model by
+partial likelihood to the patients in each level, with treatment as the
+only covariate and the Efron method for ties. The fit uses a compiled
+Newton solver specialized to one binary covariate, and its estimate
+agrees with `survival::coxph(ties = "efron")` up to rounding error
+whenever the partial likelihood has a finite maximum. The hazard ratio
+is the exponential of the estimated coefficient of treatment versus
+control, the estimate of \\\exp(\beta_k)\\ of
+[`vignette("framing", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/framing.md).
+The log hazard ratio is the observed statistic \\\hat\beta_k(x)\\ of the
+"Loss function" section of
 [`vignette("optimization", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/optimization.md).
 
-If the model cannot be fit for some subgroup level, for example because
-one of its arms has no patients or no events, the `log_hazard_ratio` and
-`standard_error` of that level are `NA`.
+If the partial likelihood of some subgroup level has no finite maximum,
+for example because one of its arms has no patients or no events, the
+`hazard_ratio` of that level is `NA`. In those cases,
+[`survival::coxph()`](https://rdrr.io/pkg/survival/man/coxph.html)
+instead stops at a large finite estimate with a warning.
 
 The levels of a factor subgroup column are its factor levels, in order,
 excluding levels with no patients. The levels of a character subgroup
@@ -94,29 +102,29 @@ Other analysis:
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   set.seed(0)
   sample <- group_sample_constrained(patient, summary)
   group_analysis_summary(sample)
 #> # A tibble: 6 × 5
-#>   variable level      patients log_hazard_ratio standard_error
-#>   <chr>    <chr>         <int>            <dbl>          <dbl>
-#> 1 age      under 60        280           -0.198          0.174
-#> 2 age      60 or over      339           -0.517          0.163
-#> 3 node4    no              453           -0.291          0.139
-#> 4 node4    yes             166           -0.587          0.230
-#> 5 sex      female          312           -0.188          0.160
-#> 6 sex      male            307           -0.587          0.179
+#>   variable level      patients events hazard_ratio
+#>   <chr>    <chr>         <int>  <int>        <dbl>
+#> 1 age      under 60        280    125        0.844
+#> 2 age      60 or over      339    166        0.583
+#> 3 node4    no              453    174        0.678
+#> 4 node4    yes             166    117        0.701
+#> 5 sex      female          312    151        0.829
+#> 6 sex      male            307    140        0.563
   summary
 #> # A tibble: 6 × 5
-#>   variable level      patients log_hazard_ratio standard_error
-#>   <chr>    <chr>         <int>            <dbl>          <dbl>
-#> 1 age      under 60        280           -0.169          0.178
-#> 2 age      60 or over      339           -0.546          0.160
-#> 3 node4    no              453           -0.417          0.153
-#> 4 node4    yes             166           -0.312          0.190
-#> 5 sex      female          312           -0.147          0.162
-#> 6 sex      male            307           -0.656          0.179
+#>   variable level      patients events hazard_ratio
+#>   <chr>    <chr>         <int>  <int>        <dbl>
+#> 1 age      under 60        280    129        0.844
+#> 2 age      60 or over      339    162        0.579
+#> 3 node4    no              453    177        0.659
+#> 4 node4    yes             166    114        0.732
+#> 5 sex      female          312    152        0.863
+#> 6 sex      male            307    139        0.519
 ```

@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,28 +69,19 @@
 
     
     
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wlandau.github.io/retrogroup/">retrogroup</a></span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../articles/model.html">vignette("model", package = "retrogroup")</a></code> derives <span class="math inline">\(p_{ik}\)</span>, an estimate of the posterior
 probability that patient <span class="math inline">\(i\)</span> belongs
 to subgroup level <span class="math inline">\(k\)</span> (<span class="math inline">\(i = 1, \ldots, n\)</span>, <span class="math inline">\(k = 1, \ldots, K\)</span>). This vignette explains
 a method to sample subgroup levels <span class="math inline">\(x_1,
 \ldots, x_n\)</span> given fixed posterior probability estimates <span class="math inline">\(p_{ik}\)</span>.</p>
-<p>Over a large number of simulations, subgroup log hazard ratios
-computed on the simulated datasets should match the published log hazard
-ratios on average. However, each individual simulated dataset is subject
-to random variation and may not exactly match the published statistics.
+<p>Over a large number of simulations, subgroup hazard ratios computed
+on the simulated datasets should approximately match the assumed hazard
+ratios on average, provided the patient-level data are consistent with
+the model. However, each individual simulated dataset is subject to
+random variation and may not exactly match the assumed statistics.
 <code><a href="../articles/optimization.html">vignette("optimization", package = "retrogroup")</a></code> defines
-methods to refine an individual dataset so the observed and published
-subgroup log hazard ratios match.</p>
-<div class="section level2">
-<h2 id="disclaimer">Disclaimer<a class="anchor" aria-label="anchor" href="#disclaimer"></a>
-</h2>
-<p>The model in <code><a href="../articles/model.html">vignette("model", package = "retrogroup")</a></code>
-has no prognostic effect, so the sampled subgroup levels are not (on
-average) associated with the disease’s natural history. The datasets
-from sampling should not be used for covariate adjustment.</p>
-</div>
+methods to refine an individual dataset so the observed and assumed
+subgroup hazard ratios match.</p>
 <div class="section level2">
 <h2 id="unconstrained-sampling">Unconstrained sampling<a class="anchor" aria-label="anchor" href="#unconstrained-sampling"></a>
 </h2>
@@ -101,38 +92,37 @@ distribution with probabilities <span class="math inline">\(p_{i1},
 x_i \sim \text{Categorical}(p_{i1}, \ldots, p_{iK})
 \]</span></p>
 <p>Unconstrained sampling is simple, but it does not guarantee that the
-resulting subgroup assignments match <span class="math inline">\(n_k\)</span>, the published number of patients in
+resulting subgroup assignments match <span class="math inline">\(n_k\)</span>, the assumed number of patients in
 each subgroup level <span class="math inline">\(k\)</span> from
-<code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code>. For that, we
-need constrained sampling.</p>
+<code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code>. To preserve
+the subgroup sample sizes, we need constrained sampling.</p>
 </div>
 <div class="section level2">
 <h2 id="constrained-sampling">Constrained sampling<a class="anchor" aria-label="anchor" href="#constrained-sampling"></a>
 </h2>
 <p>Constrained sampling forces the sampled subgroup levels to match the
-published counts <span class="math inline">\(n_k\)</span> for each
-subgroup level <span class="math inline">\(k\)</span>. To preserve the
+assumed sample size <span class="math inline">\(n_k\)</span> for each
+subgroup level <span class="math inline">\(k\)</span>. To preserve these
 counts, we iterate through a random permutation of patients and assign
 each one to a random subgroup level with fewer than <span class="math inline">\(n_k\)</span> patients.</p>
 <p>Let <span class="math inline">\(\rho_1, \ldots, \rho_n\)</span> be a
 random permutation of patient indexes <span class="math inline">\(1,
-\ldots, n\)</span>. Every <span class="math inline">\(n_k\)</span> is
-strictly positive, so every subgroup level has room for the first
-patient, and we draw <span class="math inline">\(x_{\rho_1}\)</span>
-from a categorical distribution:</p>
+\ldots, n\)</span>. At arbitrary patient <span class="math inline">\(\rho_j\)</span> (<span class="math inline">\(j =
+1, \ldots, n\)</span>), patients <span class="math inline">\(\rho_1,
+\ldots, \rho_{j-1}\)</span> have already been assigned to subgroup
+levels, with <span class="math inline">\(n^*_{jk}\)</span> patients in
+subgroup level <span class="math inline">\(k\)</span> so far:</p>
 <p><span class="math display">\[
-x_{\rho_1} \sim \text{Categorical}(p_{{\rho_1}1}, \ldots, p_{{\rho_1}K})
+n^*_{jk} := \sum_{h = 1}^{j - 1} I(x_{\rho_h} = k)
 \]</span></p>
-<p>At arbitrary patient <span class="math inline">\(\rho_j\)</span>,
-patients <span class="math inline">\(\rho_1, \ldots, \rho_{j-1}\)</span>
-have already been assigned to subgroup levels, with <span class="math inline">\(n^*_{jk} := \sum_{h = 1}^{j - 1} I(x_{\rho_h} =
-k)\)</span> patients in subgroup level <span class="math inline">\(k\)</span> so far. We draw <span class="math inline">\(x_{\rho_j}\)</span> from a categorical
-distribution that excludes subgroup levels that have already reached
-their published counts:</p>
+<p>We draw <span class="math inline">\(x_{\rho_j}\)</span> from a
+categorical distribution:</p>
 <p><span class="math display">\[
 x_{\rho_j} \sim \text{Categorical}(q_{{\rho_j}1}, \ldots, q_{{\rho_j}K})
 \]</span></p>
-<p>where:</p>
+<p>where probabilities <span class="math inline">\(q_{{\rho_j}k}\)</span> are normalized versions of
+<span class="math inline">\(p_{{\rho_j}k}\)</span> that exclude subgroup
+levels that have already reached their assumed counts:</p>
 <p><span class="math display">\[
 q_{{\rho_j}k} :=
 \begin{cases}
@@ -145,10 +135,19 @@ p_{{\rho_j}l}}, &amp; \text{if } n^*_{jk} &lt; n_k \\
 n\)</span>, so at least one subgroup level has room at every step. Every
 <span class="math inline">\(p_{ik}\)</span> is strictly positive, as
 shown in <code><a href="../articles/model.html">vignette("model", package = "retrogroup")</a></code>, so the
-denominator above is positive. This scheme guarantees the published
+denominator above is positive. This scheme guarantees the assumed
 counts, but it is only an approximate draw from independent categorical
 distributions conditional on those counts, because patients late in the
 permutation can only join subgroup levels that still have room.</p>
+<p>Constrained sampling preserves the sample sizes <span class="math inline">\(n_k\)</span> but does not guarantee the event
+counts <span class="math inline">\(e_k\)</span>. The event counts enter
+only through the estimated prognostic effects <span class="math inline">\(\hat{\gamma}_k\)</span> from
+<code><a href="../articles/estimates.html">vignette("estimates", package = "retrogroup")</a></code>, and the loss
+function in
+<code><a href="../articles/optimization.html">vignette("optimization", package = "retrogroup")</a></code> targets
+hazard ratios only, so the observed event counts are not guaranteed to
+match. <code><a href="../articles/prognostic.html">vignette("prognostic", package = "retrogroup")</a></code>
+examines the prognostic information of reconstructed subgroups.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

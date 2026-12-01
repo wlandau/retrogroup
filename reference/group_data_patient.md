@@ -53,6 +53,7 @@ A tibble with one row per patient and the following columns:
 ## See also
 
 Other data:
+[`group_data_events()`](https://wlandau.github.io/retrogroup/reference/group_data_events.md),
 [`group_data_summary()`](https://wlandau.github.io/retrogroup/reference/group_data_summary.md)
 
 ## Examples

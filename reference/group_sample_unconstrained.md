@@ -46,9 +46,12 @@ on `patient` and `summary` apply. In addition, no subgroup variable in
 `summary` may have the same name as a column of `patient`.
 
 The sampled number of patients in each subgroup level is not guaranteed
-to equal the published number of patients in `summary`. Use
+to equal the assumed number of patients in `summary`. Use
 [`group_sample_constrained()`](https://wlandau.github.io/retrogroup/reference/group_sample_constrained.md)
-to preserve the published counts.
+to preserve the assumed counts.
+
+[`vignette("prognostic", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/prognostic.md)
+examines the prognostic information of reconstructed subgroups.
 
 Sampling uses R's random number generator. Call
 [`set.seed()`](https://rdrr.io/r/base/Random.html) beforehand for
@@ -74,8 +77,8 @@ Other sampling:
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   set.seed(0)
   sample <- group_sample_unconstrained(patient, summary)
@@ -87,7 +90,7 @@ Other sampling:
 #>  2         1  3087     0 under 60   no    female
 #>  3         0   963     1 under 60   yes   male  
 #>  4         1   293     1 60 or over no    female
-#>  5         0   659     1 60 or over yes   female
+#>  5         0   659     1 60 or over yes   male  
 #>  6         1  1767     1 under 60   no    female
 #>  7         0  3192     0 60 or over no    female
 #>  8         1  3308     0 60 or over no    male  
@@ -97,5 +100,5 @@ Other sampling:
   table(sample$age)
 #> 
 #>   under 60 60 or over 
-#>        276        343 
+#>        284        335 
 ```

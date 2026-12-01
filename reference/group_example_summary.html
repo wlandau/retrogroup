@@ -15,7 +15,7 @@ expected by group_data_summary()."><meta property="og:image" content="https://wl
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,9 +56,13 @@ expected by <code><a href="group_data_summary.html">group_data_summary()</a></co
     <p>A tibble with one row per subgroup level and the following columns:</p><ul><li><p><code>variable</code>: character, name of the subgroup variable.</p></li>
 <li><p><code>level</code>: character, level of the subgroup variable.</p></li>
 <li><p><code>patients</code>: integer, number of patients in the subgroup level.</p></li>
-<li><p><code>log_hazard_ratio</code>: numeric, estimated log hazard ratio of treatment
+<li><p><code>events</code>: integer, number of events in the subgroup level.</p></li>
+<li><p><code>hazard_ratio</code>: numeric, estimated hazard ratio of treatment
 versus control in the subgroup level.</p></li>
-<li><p><code>standard_error</code>: numeric, standard error of the log hazard ratio.</p></li>
+<li><p><code>lower</code>: numeric, lower bound of the 95% confidence interval of the
+hazard ratio.</p></li>
+<li><p><code>upper</code>: numeric, upper bound of the 95% confidence interval of the
+hazard ratio.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -73,11 +77,14 @@ fluorouracil (<code>"Lev+5FU"</code>, treatment) arms.</p>
 <li><p><code>"node4"</code>: more than 4 positive lymph nodes, with levels
 <code>"no"</code> and <code>"yes"</code>.</p></li>
 <li><p><code>"sex"</code>: with levels <code>"female"</code> and <code>"male"</code>.</p></li>
-</ul><p>Within each subgroup level, <code><a href="group_analysis_summary.html">group_analysis_summary()</a></code> fits a Cox
-proportional hazards model of survival on treatment (<code>"Lev+5FU"</code>
-versus <code>"Obs"</code>) to get the log hazard ratio and its standard error.
-The standard error is on the log hazard ratio scale,
-not the hazard ratio scale.</p>
+</ul><p>Within each subgroup level, <code><a href="group_analysis_summary.html">group_analysis_summary()</a></code> counts the
+patients and events and fits a Cox proportional hazards model of
+survival on treatment (<code>"Lev+5FU"</code> versus <code>"Obs"</code>) to get the hazard
+ratio. The columns <code>lower</code> and <code>upper</code> are the bounds of the 95%
+Wald confidence interval of the hazard ratio from the same model, as
+a publication would report them. <code><a href="group_data_summary.html">group_data_summary()</a></code> ignores
+these columns, but <code><a href="group_data_events.html">group_data_events()</a></code> can use them to approximate
+the event counts.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -94,15 +101,15 @@ carcinoma. New England Journal of Medicine, 322(6), 352-358.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span>  <span class="fu">group_example_summary</span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 5</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   variable level      patients log_hazard_ratio standard_error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> age      under 60        280           -<span style="color: #BB0000;">0.169</span>          0.178</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> age      60 or over      339           -<span style="color: #BB0000;">0.546</span>          0.160</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> node4    no              453           -<span style="color: #BB0000;">0.417</span>          0.153</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> node4    yes             166           -<span style="color: #BB0000;">0.312</span>          0.190</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span> sex      female          312           -<span style="color: #BB0000;">0.147</span>          0.162</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span> sex      male            307           -<span style="color: #BB0000;">0.656</span>          0.179</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 6 × 7</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   variable level      patients events hazard_ratio lower upper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> age      under 60        280    129        0.844 0.596 1.20 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> age      60 or over      339    162        0.579 0.423 0.792</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> node4    no              453    177        0.659 0.489 0.889</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> node4    yes             166    114        0.732 0.505 1.06 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span> sex      female          312    152        0.863 0.628 1.19 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span> sex      male            307    139        0.519 0.365 0.737</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

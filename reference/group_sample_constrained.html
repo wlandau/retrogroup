@@ -8,10 +8,10 @@
 </script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Constrained subgroup sampling — group_sample_constrained"><meta name="description" content="Sample a level of each subgroup variable for each patient
 from the posterior probabilities estimated by group_analysis_probability(),
 such that the number of patients in each subgroup level equals the
-published number of patients in summary."><meta property="og:description" content="Sample a level of each subgroup variable for each patient
+assumed number of patients in summary."><meta property="og:description" content="Sample a level of each subgroup variable for each patient
 from the posterior probabilities estimated by group_analysis_probability(),
 such that the number of patients in each subgroup level equals the
-published number of patients in summary."><meta property="og:image" content="https://wlandau.github.io/retrogroup/reference/figures/logo.png"><meta property="og:image:alt" content="retrogroup hex logo: a forest plot of subgroup hazard ratios"></head><body>
+assumed number of patients in summary."><meta property="og:image" content="https://wlandau.github.io/retrogroup/reference/figures/logo.png"><meta property="og:image:alt" content="retrogroup hex logo: a forest plot of subgroup hazard ratios"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -19,7 +19,7 @@ published number of patients in summary."><meta property="og:image" content="htt
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,7 @@ published number of patients in summary."><meta property="og:image" content="htt
     <p>Sample a level of each subgroup variable for each patient
 from the posterior probabilities estimated by <code><a href="group_analysis_probability.html">group_analysis_probability()</a></code>,
 such that the number of patients in each subgroup level equals the
-published number of patients in <code>summary</code>.</p>
+assumed number of patients in <code>summary</code>.</p>
     </div>
 
     <div class="section level2">
@@ -88,17 +88,25 @@ subgroup variable in <code>summary$level</code>, in the same order.</p>
 variable, it iterates through a random permutation of patients and
 draws the level of each patient from a categorical distribution with
 probabilities proportional to the \(p_{ik}\) from
-<code><a href="group_analysis_probability.html">group_analysis_probability()</a></code>, restricted to the subgroup levels that have
-not yet reached their published counts. All the requirements of
+<code><a href="group_analysis_probability.html">group_analysis_probability()</a></code>, restricted to the subgroup levels that
+have not yet reached their assumed counts. All the requirements of
 <code><a href="group_analysis_probability.html">group_analysis_probability()</a></code> on <code>patient</code> and <code>summary</code> apply. In addition,
 no subgroup variable in <code>summary</code> may have the same name as a column
 of <code>patient</code>.</p>
 <p>The sampled number of patients in each subgroup level always equals
-the published number of patients in <code>summary</code>. However, the result
-is only an approximate draw from independent categorical
+<code>summary$patients</code>. However, the result is only an approximate draw from independent categorical
 distributions conditional on those counts. Use
 <code><a href="group_sample_unconstrained.html">group_sample_unconstrained()</a></code> for independent draws without the
 count constraint.</p>
+<p>The sampled number of events in each subgroup level is not guaranteed
+to equal <code>summary$events</code>. The event counts enter only through the
+estimated prognostic effects of <code><a href="group_analysis_probability.html">group_analysis_probability()</a></code>, and
+the loss functions of <code><a href="group_optimize_constrained.html">group_optimize_constrained()</a></code> and
+<code><a href="group_optimize_unconstrained.html">group_optimize_unconstrained()</a></code> target hazard ratios only.
+<code><a href="../articles/prognostic.html">vignette("prognostic", package = "retrogroup")</a></code> examines the
+prognostic information of reconstructed subgroups.
+The statistician who uses the sampled data in an analysis is
+responsible for the consequences.</p>
 <p>Sampling uses R's random number generator. Call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>
 beforehand for reproducible results.</p>
     </div>
@@ -122,8 +130,8 @@ beforehand for reproducible results.</p>
 <span class="r-in"><span>    variable <span class="op">=</span> <span class="st">"variable"</span>,</span></span>
 <span class="r-in"><span>    level <span class="op">=</span> <span class="st">"level"</span>,</span></span>
 <span class="r-in"><span>    patients <span class="op">=</span> <span class="st">"patients"</span>,</span></span>
-<span class="r-in"><span>    log_hazard_ratio <span class="op">=</span> <span class="st">"log_hazard_ratio"</span>,</span></span>
-<span class="r-in"><span>    standard_error <span class="op">=</span> <span class="st">"standard_error"</span></span></span>
+<span class="r-in"><span>    events <span class="op">=</span> <span class="st">"events"</span>,</span></span>
+<span class="r-in"><span>    hazard_ratio <span class="op">=</span> <span class="st">"hazard_ratio"</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">sample</span> <span class="op">&lt;-</span> <span class="fu">group_sample_constrained</span><span class="op">(</span><span class="va">patient</span>, <span class="va">summary</span><span class="op">)</span></span></span>
@@ -137,7 +145,7 @@ beforehand for reproducible results.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span>         1   293     1 60 or over no    male  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span>         0   659     1 60 or over no    male  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span>         1  <span style="text-decoration: underline;">1</span>767     1 under 60   no    male  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span>         0  <span style="text-decoration: underline;">3</span>192     0 60 or over yes   female</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span>         0  <span style="text-decoration: underline;">3</span>192     0 60 or over no    female</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>         1  <span style="text-decoration: underline;">3</span>308     0 60 or over no    female</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>         1  <span style="text-decoration: underline;">3</span>309     0 60 or over no    male  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>         0  <span style="text-decoration: underline;">2</span>085     1 60 or over no    female</span>

@@ -15,28 +15,31 @@ use.
 
 1.  A patient-level survival dataset with columns for treatment, time,
     and event.
-2.  A published table giving the log hazard ratio, number of patients,
-    and number of events for each level of a subgroup variable.
+2.  A table with assumed values for the hazard ratio, number of
+    patients, and number of events for each level of a subgroup
+    variable.
 
 The goal is to reconstruct the subgroup variable with patient-level
-assignments that are consistent with the published subgroup statistics.
-Reconstructed subgroup variables become part of datasets suitable for
-subgroup analyses in clinical trial design and health technology
-assessment.
+assignments that are consistent with an assumed set of subgroup
+statistics. Reconstructed subgroup variables become part of datasets
+suitable for subgroup analyses in clinical trial design and health
+technology assessment.
 
 The following sections describe the structure of the survival dataset
-and the published subgroup statistics that `retrogroup` uses as input.
+and the assumed subgroup statistics that `retrogroup` uses as input.
 
 ## Patient-level data
 
 We begin with a right-censored patient-level survival dataset from a
-randomized controlled parallel 2-arm clinical trial. For each patient
-\\i = 1, \ldots, n\\, the dataset has one row per patient and columns
-with the following values:
+randomized controlled parallel two-arm clinical trial. The dataset has
+one row for each patient \\i = 1, \ldots, n\\ and columns with the
+following values:
 
 - \\z_i\\: 1 if randomized to the treatment arm, 0 if randomized to the
   control arm.
-- \\t_i\\: time since randomization of the event or censoring.
+- \\t_i\\: time since randomization of the event or censoring, where
+  patients (rows in the data) are sorted so that \\t_1 \le t_2 \le
+  \ldots \le t_n\\.
 - \\d_i\\: 1 if the event occurred, 0 if censored.
 
 Our running example is the adjuvant colon cancer trial of Moertel et al.
@@ -80,8 +83,8 @@ patient
 
 In practice, a dataset may come from a clinical study directly, or it
 may be reconstructed from published Kaplan-Meier curves and summary
-statistics, as in Figure 1A of Gandhi et al. (2018). Tools like
-`retroglyph` (Landau 2026), KM-GPT (Zhao et al. 2025), or
+statistics, such as the curves in Figure 1A of Gandhi et al. (2018).
+Tools like `retroglyph` (Landau 2026), KM-GPT (Zhao et al. 2025), or
 `SurvdigitizeR` (Zhang et al. 2024) can assist in this reconstruction.
 
 ## Summary-level data
@@ -94,9 +97,9 @@ status. Oncology publications often report inferential and descriptive
 statistics for each subgroup level, as in Figure 1B of Gandhi et al.
 (2018).
 
-For each level of the subgroup variable, we assume we know the estimated
-log hazard ratio of treatment versus control and the number of patients.
-For the colon cancer trial,
+For each level of the subgroup variable, we assume values for the hazard
+ratio of treatment versus control, the number of patients, and the
+number of events. For the colon cancer trial,
 [`group_example_summary()`](https://wlandau.github.io/retrogroup/reference/group_example_summary.md)
 provides these statistics from the patients above for subgroup variables
 age, more than 4 positive lymph nodes (`node4`), and sex.
@@ -110,35 +113,37 @@ summary <- group_data_summary(
   variable = "variable",
   level = "level",
   patients = "patients",
-  log_hazard_ratio = "log_hazard_ratio",
-  standard_error = "standard_error"
+  events = "events",
+  hazard_ratio = "hazard_ratio"
 )
 ```
 
-| Variable | Level      | Patients | Log hazard ratio | Standard error |
-|:---------|:-----------|---------:|-----------------:|---------------:|
-| age      | under 60   |      280 |           -0.169 |          0.178 |
-| age      | 60 or over |      339 |           -0.546 |          0.160 |
-| node4    | no         |      453 |           -0.417 |          0.153 |
-| node4    | yes        |      166 |           -0.312 |          0.190 |
-| sex      | female     |      312 |           -0.147 |          0.162 |
-| sex      | male       |      307 |           -0.656 |          0.179 |
+| Variable | Level      | Patients | Events | Hazard ratio |
+|:---------|:-----------|---------:|-------:|-------------:|
+| age      | under 60   |      280 |    129 |        0.844 |
+| age      | 60 or over |      339 |    162 |        0.579 |
+| node4    | no         |      453 |    177 |        0.659 |
+| node4    | yes        |      166 |    114 |        0.732 |
+| sex      | female     |      312 |    152 |        0.863 |
+| sex      | male       |      307 |    139 |        0.519 |
 
-For a given subgroup variable with \\K\\ levels, define:
+For a given subgroup variable with \\K\\ levels indexed by \\k = 1,
+\ldots, K\\, define:
 
-- \\k = 1, \ldots, K\\ indexes the levels of the subgroup variable.
 - \\n_k\\: number of patients in subgroup level \\k\\.
-- \\\beta_k\\: published log hazard ratio of treatment versus control in
-  subgroup level \\k\\.
-- \\\sigma_k\\: published standard error of \\\beta_k\\, if available.
+- \\e_k\\: number of events in subgroup level \\k\\.
+- \\\exp(\beta_k)\\: assumed hazard ratio of treatment versus control in
+  subgroup level \\k\\, so that \\\beta_k\\ is the log hazard ratio.
 
 For the age subgroup variable above, we have \\K = 2\\ with levels \\k =
-1\\ for under 60 years and \\k = 2\\ for 60 years or over. And we have
-\\n_1 = 280\\, \\n_2 = 339\\, \\\beta_1 = -0.169\\, \\\beta_2 =
--0.546\\, \\\sigma_1 = 0.178\\, and \\\sigma_2 = 0.160\\.
+1\\ for under 60 years and \\k = 2\\ for 60 years or over. We have \\n_1
+= 280\\, \\n_2 = 339\\, \\e_1 = 129\\, \\e_2 = 162\\, \\\exp(\beta_1) =
+0.844\\, and \\\exp(\beta_2) = 0.579\\.
+
+### Sample sizes
 
 We assume \\n = \sum\_{k = 1}^K n_k\\: in other words, the sum of the
-subgroup counts equals the total number of patients. Each \\n_k\\ should
+subgroup counts equals the total number of patients. Each \\n_k\\ must
 be strictly positive: unrepresented subgroup levels must be excluded
 from the data reconstruction.
 
@@ -150,22 +155,34 @@ subgroup data or reporting errors. In that case, choosing values of
 \\n_k\\ that satisfy \\n = \sum\_{k = 1}^K n_k\\ is a decision about the
 reconstruction, not an attempt to recover the true counts from the
 clinical study. Likewise, if the publication does not report the \\n_k\\
-values, a reasonable approach is to supply roughly equal counts across
-levels, or to try several configurations in a sensitivity analysis.
-Either way, any downstream subgroup analyses should explicitly state the
-subgroup counts used and how they were chosen.
+values, a reasonable approach is to choose counts based on external
+information about the prevalence of each level, and to try several
+configurations in a sensitivity analysis. In all cases, any downstream
+subgroup analyses should explicitly state the subgroup sample sizes used
+and how they were chosen.
 
-The standard errors \\\sigma_k\\ of the log hazard ratios may or may not
-be reported in the publication. If they are not reported, they can often
-be obtained from published confidence intervals after transforming the
-bounds to the log scale, or the number of events in the subgroup. If
-available, they aid the optimization of subgroup assignments in
-[`vignette("optimization", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/optimization.md).
-However, they are not strictly required.
+### Event counts
 
-The methods in `retrogroup` focus on a single subgroup variable at a
-time. To generate multiple subgroup variables, the package applies the
-method separately for each variable.
+We assume \\\sum\_{i = 1}^n d_i = \sum\_{k = 1}^K e_k\\: the sum of the
+subgroup event counts equals the total number of events in the
+patient-level data. Each \\e_k\\ must be a non-negative integer that
+does not exceed \\n_k\\.
+
+Published event counts are the natural starting point, but they may not
+suit values of \\n_k\\ that differ from the published patient counts. In
+that case, one of many possible approaches is to preserve the published
+event fraction of each level by multiplying it by the chosen \\n_k\\.
+
+If the publication does not report event counts at all but does report
+confidence intervals for the hazard ratios,
+[`group_data_events()`](https://wlandau.github.io/retrogroup/reference/group_data_events.md)
+can approximate the event counts. See
+[`vignette("events", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/events.md)
+for details.
+
+In all cases, the choice is up to the judgment of the statistician, and
+any downstream subgroup analyses should explicitly state the subgroup
+event counts used and how they were chosen.
 
 ## References
 

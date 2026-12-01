@@ -9,6 +9,8 @@
 
 ## Data
 
+- [`group_data_events()`](https://wlandau.github.io/retrogroup/reference/group_data_events.md)
+  : Approximate subgroup event counts
 - [`group_data_patient()`](https://wlandau.github.io/retrogroup/reference/group_data_patient.md)
   : Patient-level survival data
 - [`group_data_summary()`](https://wlandau.github.io/retrogroup/reference/group_data_summary.md)
@@ -33,4 +35,4 @@
 - [`group_analysis_probability()`](https://wlandau.github.io/retrogroup/reference/group_analysis_probability.md)
   : Posterior subgroup probabilities
 - [`group_analysis_summary()`](https://wlandau.github.io/retrogroup/reference/group_analysis_summary.md)
-  : Subgroup-level hazard ratios
+  : Subgroup-level statistics

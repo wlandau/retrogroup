@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,8 +69,6 @@
 
     
     
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wlandau.github.io/retrogroup/">retrogroup</a></span><span class="op">)</span></span></code></pre></div>
 <p>This vignette builds on
 <code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code> and defines a
 Bayesian survival model to guide the reconstruction. Our goal is to
@@ -83,44 +81,42 @@ proportional hazards model, then write out the likelihood, derive the
 posterior probability of subgroup membership, and finally show how to
 estimate it.</p>
 <div class="section level2">
-<h2 id="disclaimer">Disclaimer<a class="anchor" aria-label="anchor" href="#disclaimer"></a>
-</h2>
-<p>The model has no prognostic effect, which means the datasets from
-sampling (<code><a href="../articles/sampling.html">vignette("sampling", package = "retrogroup")</a></code>) are
-not (on average) associated with the disease’s natural history and
-should not be used for covariate adjustment. If supplied with the
-standard errors of the log hazard ratios, on the other hand, the
-optimization methods in
-<code><a href="../articles/optimization.html">vignette("optimization", package = "retrogroup")</a></code> do carry
-indirect prognostic information because those standard errors are
-associated with event counts.</p>
-</div>
-<div class="section level2">
-<h2 id="hazard-rate">Hazard rate<a class="anchor" aria-label="anchor" href="#hazard-rate"></a>
+<h2 id="notation">Notation<a class="anchor" aria-label="anchor" href="#notation"></a>
 </h2>
 <p>Along with the notation in
 <code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code>, define:</p>
 <ul>
 <li>
 <span class="math inline">\(x_i\)</span>: the unknown subgroup level
-of patient <span class="math inline">\(i\)</span>, a value in <span class="math inline">\(1, \ldots, K\)</span>. <code>retrogroup</code>
+of patient <span class="math inline">\(i\)</span>, a value in <span class="math inline">\(\{1, \ldots, K\}\)</span>. <code>retrogroup</code>
 seeks values of <span class="math inline">\(x_1, \ldots, x_n\)</span>
-that are consistent with the published subgroup statistics from
+that are consistent with the assumed subgroup statistics from
 <code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code>.</li>
 <li>
-<span class="math inline">\(t\)</span> and <span class="math inline">\(z\)</span>: generic time and treatment indicator
-(1 for treatment, 0 for control), respectively.</li>
+<span class="math inline">\(t\)</span>: generic value for time.</li>
+<li>
+<span class="math inline">\(z\)</span>: generic treatment indicator
+for an arbitrary patient.</li>
+<li>
+<span class="math inline">\(\gamma_k\)</span>: an unknown prognostic
+effect: the log hazard ratio of subgroup <span class="math inline">\(k
+&gt; 1\)</span> relative to the reference subgroup level <span class="math inline">\(k = 1\)</span> for control group patients. (We
+define <span class="math inline">\(\gamma_1 := 0\)</span>.)</li>
 <li>
 <span class="math inline">\(\lambda_0(t)\)</span>: the baseline
 hazard rate at time <span class="math inline">\(t\)</span>, i.e. the
 hazard rate of a control patient (<span class="math inline">\(z =
-0\)</span>), which is the same for every subgroup level <span class="math inline">\(k\)</span>.</li>
+0\)</span>) in the reference subgroup level <span class="math inline">\(k = 1\)</span>.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="hazard-rate">Hazard rate<a class="anchor" aria-label="anchor" href="#hazard-rate"></a>
+</h2>
 <p>We define a proportional hazards model for the hazard rate, given a
 subgroup level <span class="math inline">\(k\)</span> and treatment
 indicator <span class="math inline">\(z\)</span>:</p>
 <p><span class="math display">\[
-\lambda(t \mid k, z) := \lambda_0(t) \exp(\beta_k z)
+\lambda(t \mid k, z) := \lambda_0(t) \exp(\gamma_k + \beta_k z)
 \]</span></p>
 <p>We will also need the cumulative hazard, defined as:</p>
 <p><span class="math display">\[
@@ -128,7 +124,7 @@ indicator <span class="math inline">\(z\)</span>:</p>
 \]</span></p>
 <p>which simplifies to:</p>
 <p><span class="math display">\[
-\Lambda(t \mid k, z) = \exp(\beta_k z) \Lambda_0(t)
+\Lambda(t \mid k, z) = \exp(\gamma_k + \beta_k z) \Lambda_0(t)
 \]</span></p>
 <p>where the baseline cumulative hazard is defined as:</p>
 <p><span class="math display">\[
@@ -151,8 +147,9 @@ x_i, z_i)
 \mid k, z))\)</span>, we can express the likelihood in terms of the
 baseline hazard rate and baseline cumulative hazard:</p>
 <p><span class="math display">\[
-L(x_i \mid t_i, d_i, z_i) = \left[\lambda_0(t_i) \exp(\beta_{x_i}
-z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\beta_{x_i} z_i))
+L(x_i \mid t_i, d_i, z_i) = \left[\lambda_0(t_i) \exp(\gamma_{x_i} +
+\beta_{x_i} z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\gamma_{x_i}
++ \beta_{x_i} z_i))
 \]</span></p>
 <p>This likelihood assumes that censoring is noninformative and does not
 depend on the subgroup level.</p>
@@ -166,8 +163,8 @@ gives the posterior probability that patient <span class="math inline">\(i\)</sp
 P(x_i = k \mid t_i, d_i, z_i) = \frac{\pi_k L(k \mid t_i, d_i,
 z_i)}{\sum_{l=1}^K \pi_l L(l \mid t_i, d_i, z_i)}
 \]</span></p>
-<p>For the prior of subgroup level <span class="math inline">\(k\)</span>, we use the published fraction of
-patients belonging to each subgroup level:</p>
+<p>For the prior probability of subgroup level <span class="math inline">\(k\)</span>, we use the assumed fraction of
+patients in that level:</p>
 <p><span class="math display">\[
 \pi_k := \frac{n_k}{n}
 \]</span></p>
@@ -178,55 +175,43 @@ subgroup level in the analysis.</p>
 <p>Substituting in expressions for the likelihood and prior:</p>
 <p><span class="math display">\[
 P(x_i = k \mid t_i, d_i, z_i) = \frac{\frac{n_k}{n} \left[\lambda_0(t_i)
-\exp(\beta_k z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\beta_k
-z_i))}{\sum_{l=1}^K \frac{n_l}{n} \left[\lambda_0(t_i) \exp(\beta_l
-z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\beta_l z_i))}
+\exp(\gamma_k + \beta_k z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i)
+\exp(\gamma_k + \beta_k z_i))}{\sum_{l=1}^K \frac{n_l}{n}
+\left[\lambda_0(t_i) \exp(\gamma_l + \beta_l z_i)\right]^{d_i} \,
+\exp(-\Lambda_0(t_i) \exp(\gamma_l + \beta_l z_i))}
 \]</span></p>
 <p>The baseline hazard rate and total sample size cancel:</p>
 <p><span class="math display">\[
-P(x_i = k \mid t_i, d_i, z_i) = \frac{n_k \left[\exp(\beta_k
-z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\beta_k
-z_i))}{\sum_{l=1}^K n_l \left[\exp(\beta_l z_i)\right]^{d_i} \,
-\exp(-\Lambda_0(t_i) \exp(\beta_l z_i))}
+P(x_i = k \mid t_i, d_i, z_i) = \frac{n_k \left[\exp(\gamma_k + \beta_k
+z_i)\right]^{d_i} \, \exp(-\Lambda_0(t_i) \exp(\gamma_k + \beta_k
+z_i))}{\sum_{l=1}^K n_l \left[\exp(\gamma_l + \beta_l z_i)\right]^{d_i}
+\, \exp(-\Lambda_0(t_i) \exp(\gamma_l + \beta_l z_i))}
 \]</span></p>
 </div>
 <div class="section level2">
-<h2 id="computation">Computation<a class="anchor" aria-label="anchor" href="#computation"></a>
+<h2 id="posterior-probability-estimation">Posterior probability estimation<a class="anchor" aria-label="anchor" href="#posterior-probability-estimation"></a>
 </h2>
-<p>The posterior probability above depends on the baseline cumulative
-hazard <span class="math inline">\(\Lambda_0(t)\)</span>, which is
-unknown. To estimate it, we use the control arm. Every control patient
-<span class="math inline">\(i\)</span> has <span class="math inline">\(z_i = 0\)</span> and therefore hazard rate <span class="math inline">\(\lambda_0(t)\)</span> regardless of the unknown
-subgroup level <span class="math inline">\(x_i\)</span>. So the
-Nelson-Aalen estimator <span class="citation">(Klein and Moeschberger
-2003, sec. 4.2)</span> applied to the control arm estimates <span class="math inline">\(\Lambda_0(t)\)</span> directly:</p>
+<p>The appendix
+<code><a href="../articles/estimates.html">vignette("estimates", package = "retrogroup")</a></code> gives us the
+following estimates:</p>
+<ul>
+<li>
+<span class="math inline">\(\hat{\gamma}_k\)</span>, an estimate of
+the prognostic effect <span class="math inline">\(\gamma_k\)</span> for
+each subgroup level <span class="math inline">\(k\)</span>.</li>
+<li>
+<span class="math inline">\(\hat{\Lambda}_0(t)\)</span>, an estimate
+of the baseline cumulative hazard <span class="math inline">\(\Lambda_0(t)\)</span>.</li>
+</ul>
+<p>With these estimates, we can estimate the posterior probabilities of
+subgroup level membership. For each patient <span class="math inline">\(i\)</span> and each potential subgroup level <span class="math inline">\(k\)</span>, we define a log-scale weight:</p>
 <p><span class="math display">\[
-\hat{\Lambda}_0(t) := \sum_{i = 1}^n I(z_i = 0) \, I(t_i \le t) \,
-\frac{d_i}{\max(r_i, 1)}
-\]</span></p>
-<p>where <span class="math inline">\(r_i\)</span> is the number of
-control patients still at risk at time <span class="math inline">\(t_i\)</span>:</p>
-<p><span class="math display">\[
-r_i := \sum_{j = 1}^n I(z_j = 0) \, I(t_j \ge t_i)
-\]</span></p>
-<p>Every control patient <span class="math inline">\(i\)</span> has
-<span class="math inline">\(r_i \ge 1\)</span>, so <span class="math inline">\(\max(r_i, 1) = r_i\)</span> in every term with
-<span class="math inline">\(I(z_i = 0) = 1\)</span>. A patient <span class="math inline">\(i\)</span> with <span class="math inline">\(z_i =
-1\)</span> can have <span class="math inline">\(r_i = 0\)</span>, and
-the maximum keeps that term well defined, so terms with <span class="math inline">\(I(z_i = 0) = 0\)</span> contribute zero to the
-sum. This estimator uses only the control arm events, so it gives up
-some precision in exchange for not depending on the unknown subgroup
-levels.</p>
-<p>For each patient <span class="math inline">\(i\)</span> and each
-potential subgroup level <span class="math inline">\(k\)</span>, we
-define a log-scale weight:</p>
-<p><span class="math display">\[
-w_{ik} := \log (n_k) + d_i \beta_k z_i - \hat{\Lambda}_0(t_i)
-\exp(\beta_k z_i)
+w_{ik} := \log (n_k) + d_i \left (\hat{\gamma}_k + \beta_k z_i \right) -
+\hat{\Lambda}_0(t_i) \exp(\hat{\gamma}_k + \beta_k z_i)
 \]</span></p>
 <p>We then define <span class="math inline">\(p_{ik}\)</span> as our
 estimate of the posterior probability <span class="math inline">\(P(x_i
-= k \mid t_i, d_i, z_i)\)</span>, obtained by replacing <span class="math inline">\(\Lambda_0(t_i)\)</span> with <span class="math inline">\(\hat{\Lambda}_0(t_i)\)</span>:</p>
+= k \mid t_i, d_i, z_i)\)</span>, obtained by replacing <span class="math inline">\(\gamma_k\)</span> and <span class="math inline">\(\Lambda_0(t_i)\)</span> with <span class="math inline">\(\hat{\gamma}_k\)</span> and <span class="math inline">\(\hat{\Lambda}_0(t_i)\)</span>:</p>
 <p><span class="math display">\[
 p_{ik} := \frac{\exp(w_{ik})}{\sum_{l=1}^K \exp(w_{il})}
 \]</span></p>
@@ -237,11 +222,11 @@ point arithmetic, a positive <span class="math inline">\(p_{ik}\)</span>
 can still be numerically indistinguishable from zero, so
 <code>retrogroup</code> throws an error if any <span class="math inline">\(p_{ik}\)</span> is less than the square root of
 machine epsilon.</p>
-<p>Each <span class="math inline">\(p_{ik}\)</span> is available in
-closed form. Its only inputs are the survival data and the published
-subgroup statistics from
+<p>Given <span class="math inline">\(\hat{\gamma}_k\)</span> and <span class="math inline">\(\hat{\Lambda}_0(t_i)\)</span>, each <span class="math inline">\(p_{ik}\)</span> is available in closed form. Its
+only inputs are the survival data and the assumed values of <span class="math inline">\(n_k\)</span>, <span class="math inline">\(e_k\)</span>, and <span class="math inline">\(\beta_k\)</span> from
 <code><a href="../articles/framing.html">vignette("framing", package = "retrogroup")</a></code>, and computing
-it requires no iteration or model fitting. These <span class="math inline">\(p_{ik}\)</span> values are what
+it requires no model fitting beyond the root finding and running sum in
+<code><a href="../articles/estimates.html">vignette("estimates", package = "retrogroup")</a></code>. These <span class="math inline">\(p_{ik}\)</span> values are what
 <code><a href="../articles/sampling.html">vignette("sampling", package = "retrogroup")</a></code> uses to sample
 subgroup assignments.</p>
 </div>
@@ -249,11 +234,6 @@ subgroup assignments.</p>
 <h2 class="unnumbered" id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
 <div id="refs" class="references csl-bib-body hanging-indent">
-<div id="ref-klein2003" class="csl-entry">
-Klein, John P., and Melvin L. Moeschberger. 2003. <em>Survival Analysis:
-Techniques for Censored and Truncated Data</em>. 2nd ed. Statistics for
-Biology and Health. Springer. <a href="https://doi.org/10.1007/b97377" class="external-link">https://doi.org/10.1007/b97377</a>.
-</div>
 <div id="ref-rodriguez2010" class="csl-entry">
 Rodríguez, Germán. 2010. <em>Parametric Survival Models</em>. <a href="https://grodri.github.io/survival/ParametricSurvival.pdf" class="external-link">https://grodri.github.io/survival/ParametricSurvival.pdf</a>.
 </div>

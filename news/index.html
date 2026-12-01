@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">retrogroup</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,33 @@
       <small>Source: <a href="https://github.com/wlandau/retrogroup/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.0.3" id="retrogroup-003">retrogroup 0.0.3<a class="anchor" aria-label="anchor" href="#retrogroup-003"></a></h2>
+<div class="section level3">
+<h3 id="breaking-changes-0-0-3">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-0-3"></a></h3>
+<ul><li>
+<code><a href="../reference/group_data_summary.html">group_data_summary()</a></code> takes the number of events (<code>events</code>) and the hazard ratio on the natural scale (<code>hazard_ratio</code>) instead of <code>log_hazard_ratio</code> and <code>standard_error</code>. The event counts must be non-negative integers with <code>0 &lt;= e_k &lt;= n_k</code>, and the event counts of every subgroup variable must add up to the number of events in the patient-level data.</li>
+<li>
+<code><a href="../reference/group_example_summary.html">group_example_summary()</a></code> and <code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code> report <code>events</code> and <code>hazard_ratio</code> instead of <code>log_hazard_ratio</code> and <code>standard_error</code>. <code><a href="../reference/group_example_summary.html">group_example_summary()</a></code> also reports the bounds <code>lower</code> and <code>upper</code> of the 95% confidence interval of each hazard ratio.</li>
+<li>The optimization loss is now the Euclidean distance between the observed and assumed hazard ratios on the linear scale, without standard errors. It no longer has event fraction terms, so optimization does not steer the event counts. <code>tolerance</code> is on the linear scale of the hazard ratio.</li>
+<li>The model of <code><a href="../reference/group_analysis_probability.html">group_analysis_probability()</a></code> now includes a prognostic effect for each subgroup level, estimated from the assumed event counts by fast vectorized root finding (<code><a href="../articles/estimates.html">vignette("estimates")</a></code>). The estimation clamps each event count to between 1/2 and <code>n_k - 1/2</code>, so levels with 0 or <code>n_k</code> events are allowed. The baseline cumulative hazard is now a modified Breslow estimate that uses the prognostic effects, instead of the Nelson-Aalen estimate of the control arm.</li>
+<li>The Cox fit behind <code><a href="../reference/group_analysis_summary.html">group_analysis_summary()</a></code> and the optimization loss is now a C99 implementation of the Efron partial likelihood (Efron 1977) for one binary covariate, instead of <code><a href="https://rdrr.io/pkg/survival/man/agreg.fit.html" class="external-link">survival::coxph.fit()</a></code>. It agrees with <code>survival::coxph(ties = "efron")</code> up to rounding error and makes both optimizers several times faster. The hazard ratio is <code>NA</code> whenever the partial likelihood has no finite maximum, where <code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">survival::coxph()</a></code> would instead stop at a large finite estimate with a warning.</li>
+<li>The default <code>iterations</code> of <code><a href="../reference/group_optimize_constrained.html">group_optimize_constrained()</a></code> and <code><a href="../reference/group_optimize_unconstrained.html">group_optimize_unconstrained()</a></code> is now 10000 instead of 1000. Iterations are cheap, and 1000 was often too few for the colon cancer example to converge.</li>
+<li>
+<code><a href="../reference/group_sample_constrained.html">group_sample_constrained()</a></code> and <code><a href="../reference/group_optimize_constrained.html">group_optimize_constrained()</a></code> preserve the number of patients in each subgroup level.</li>
+<li>Each iteration of <code><a href="../reference/group_optimize_unconstrained.html">group_optimize_unconstrained()</a></code> now takes a flip step with probability 1/2 and a swap step otherwise, instead of always taking a flip step. With flips alone, the search often stalled in a local minimum above the tolerance, for example for <code>node4</code> in the colon cancer example. Results for a given seed differ from previous versions.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-0-0-3">New features<a class="anchor" aria-label="anchor" href="#new-features-0-0-3"></a></h3>
+<ul><li>Add <code><a href="../reference/group_data_events.html">group_data_events()</a></code> to approximate subgroup event counts from the confidence intervals of the hazard ratios (Schoenfeld 1983; Parmar et al. 1998). It takes the <code>lower</code> and <code>upper</code> bounds of each interval and uses the full width of the interval on the log scale, so it does not use the hazard ratios themselves. It rounds and reconciles the approximations so they satisfy the requirements of <code><a href="../reference/group_data_summary.html">group_data_summary()</a></code>. <code>group_data_summary(events = NULL)</code> prepares its input.</li>
+<li>Add the appendix vignette “Approximating event counts using confidence intervals of assumed hazard ratios”.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="documentation-0-0-3">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-0-3"></a></h3>
+<ul><li>Clarify that the event counts carry some general prognostic information, but the timing of events within subgroup levels is not reproduced, and the statistician who uses a reconstructed dataset is responsible for the consequences.</li>
+<li>Add the verification vignette “Prognostic benchmarks”. It tests how well sampled and optimized subgroups recover the true prognostic hazard ratios of the colon cancer subgroups.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.2" id="retrogroup-002">retrogroup 0.0.2<a class="anchor" aria-label="anchor" href="#retrogroup-002"></a></h2>
 <ul><li>Prepare for open-source release: adopt the MIT license and move the source code and documentation website to <a href="https://github.com/wlandau/retrogroup" class="external-link uri">https://github.com/wlandau/retrogroup</a> and <a href="https://wlandau.github.io/retrogroup/" class="uri">https://wlandau.github.io/retrogroup/</a>.</li>

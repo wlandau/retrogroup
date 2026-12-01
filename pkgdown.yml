@@ -4,11 +4,14 @@ pkgdown_sha: ~
 articles:
   benchmarks_optimization: benchmarks_optimization.html
   benchmarks_sampling: benchmarks_sampling.html
+  estimates: estimates.html
+  events: events.html
   framing: framing.html
   model: model.html
   optimization: optimization.html
+  prognostic: prognostic.html
   sampling: sampling.html
-last_built: 2026-11-19T21:58Z
+last_built: 2026-12-01T15:22Z
 urls:
   reference: https://wlandau.github.io/retrogroup/reference
   article: https://wlandau.github.io/retrogroup/articles

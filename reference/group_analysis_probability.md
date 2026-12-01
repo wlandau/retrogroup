@@ -2,7 +2,7 @@
 
 Estimate the posterior probability that each patient belongs to each
 level of each subgroup variable, given the patient-level survival data
-and the published subgroup statistics.
+and the assumed subgroup statistics.
 
 ## Usage
 
@@ -40,17 +40,28 @@ that subgroup variable:
 ## Details
 
 `group_analysis_probability()` computes the estimated posterior
-probabilities \\p\_{ik}\\ defined in the "Computation" section of
+probabilities \\p\_{ik}\\ defined in the "Posterior probability
+estimation" section of
 [`vignette("model", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/model.md),
 separately for each subgroup variable. See that section for the
 formulas, including the error when any probability is numerically
 indistinguishable from zero.
 
+The probabilities depend on the estimated prognostic effects
+\\\hat{\gamma}\_k\\ and the estimated baseline cumulative hazard
+\\\hat{\Lambda}\_0(t)\\ of
+[`vignette("estimates", package = "retrogroup")`](https://wlandau.github.io/retrogroup/articles/estimates.md).
+The prognostic effects come from the event counts, the patient counts,
+and the hazard ratios in `summary`, after clamping each event count to
+between 1/2 and \\n_k - 1/2\\. The baseline cumulative hazard is a
+modified Breslow estimate that uses the prognostic effects.
+
 The total number of patients of every subgroup variable in `summary`
-must equal the number of rows of `patient`. See the details of
+must equal the number of rows of `patient`, and the total number of
+events of every subgroup variable must equal the number of events in
+`patient`. See the details of
 [`group_data_summary()`](https://wlandau.github.io/retrogroup/reference/group_data_summary.md)
-for how to choose the counts. The `standard_error` column of `summary`
-is not used.
+for how to choose the counts.
 
 ## See also
 
@@ -72,18 +83,18 @@ Other analysis:
     variable = "variable",
     level = "level",
     patients = "patients",
-    log_hazard_ratio = "log_hazard_ratio",
-    standard_error = "standard_error"
+    events = "events",
+    hazard_ratio = "hazard_ratio"
   )
   probability <- group_analysis_probability(patient, summary)
   names(probability)
 #> [1] "age"   "node4" "sex"  
   head(probability$age)
 #>       under 60 60 or over
-#> [1,] 0.5082235  0.4917765
-#> [2,] 0.3946053  0.6053947
-#> [3,] 0.4523425  0.5476575
-#> [4,] 0.5422896  0.4577104
-#> [5,] 0.4523425  0.5476575
-#> [6,] 0.5055396  0.4944604
+#> [1,] 0.4751411  0.5248589
+#> [2,] 0.4298317  0.5701683
+#> [3,] 0.4187984  0.5812016
+#> [4,] 0.4884546  0.5115454
+#> [5,] 0.4106436  0.5893564
+#> [6,] 0.4738574  0.5261426
 ```
