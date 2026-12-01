@@ -64,10 +64,10 @@ Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("r
 
 ## Purpose
 
-`vignette("estimates", package = "retrogroup")` estimates a prognostic effect for each subgroup level from the assumed event counts, and `vignette("sampling", package = "retrogroup")` samples subgroups from a model that includes these effects.
-`vignette("optimization", package = "retrogroup")` makes no claims about the prognostic information of optimized subgroups, and its loss function targets hazard ratios only.
-This vignette examines both questions by simulation.
-It asks how well the subgroups of sampled and optimized datasets recover the prognostic hazard ratios of the true subgroups.
+`vignette("estimates", package = "retrogroup")` estimates a prognostic effect for each subgroup level from the assumed event counts, and `vignette("sampling", package = "retrogroup")` samples subgroups from the model in `vignette("model", package = "retrogroup")`, which includes these effects.
+So the prognostic hazard ratios of sampled datasets should move away from 1 toward those of the true subgroups.
+The loss function in `vignette("optimization", package = "retrogroup")` targets hazard ratios only, so we make no prediction about optimized datasets.
+This vignette checks by simulation how well sampled and optimized datasets recover the prognostic hazard ratios of the true subgroups.
 
 ## Method
 
@@ -80,32 +80,23 @@ survival::coxph(Surv(time, event) ~ treatment * level, ties = "efron")
 ```
 
 where `level` is the subgroup variable, and its reference level is the first level in the summary statistics.
-The model has a treatment effect, a subgroup effect, and a treatment by subgroup interaction.
 The prognostic hazard ratio of a non-reference level is the exponential of its main effect coefficient: the hazard of that level relative to the reference level in the control arm.
-The table of true prognostic hazard ratios shows their 95% Wald confidence intervals.
 
 ### Design
 
-The colon cancer patients of `group_example_patient()` come from `survival::colon`, so their true subgroups are known.
-We fit the model to the true subgroups once, and the resulting prognostic hazard ratios are the truth.
-
+The true subgroups of the colon cancer patients of `group_example_patient()` are known from `survival::colon`.
+We fit the model to the true subgroups once to get the true prognostic hazard ratios.
 Each replication of each method then does the following:
 
 1. **Hide the subgroups.** Keep only the patient-level survival data and the summary statistics of `group_example_summary()`.
 2. **Sampling.** Draw a sampled dataset with the method's sampler.
-3. **Optimization.** Optimize the sampled dataset toward the summary statistics with the method's optimizer.
-   Record the elapsed time of the optimizer and whether it warned that the loss did not fall below the tolerance.
-4. **Comparison.** Fit the model to the sampled dataset and to the optimized dataset, and subtract the true prognostic hazard ratios from their prognostic hazard ratios.
+3. **Optimization.** Optimize the sampled dataset toward the summary statistics with the method's optimizer, and record the elapsed time and whether the optimizer warned.
+4. **Comparison.** Fit the model to the sampled dataset and to the optimized dataset, and subtract the true prognostic hazard ratios.
 
 We test two methods:
 
 1. **Unconstrained.** `group_sample_unconstrained()` and `group_optimize_unconstrained()`.
 2. **Constrained.** `group_sample_constrained()` and `group_optimize_constrained()`.
-
-### What to expect
-
-The model in `vignette("model", package = "retrogroup")` includes prognostic effects estimated from the assumed event counts, so sampled subgroups from either sampler should have prognostic hazard ratios that move away from 1 toward the truth.
-Optimization targets hazard ratios only and does not steer the event counts, so we make no prediction about how much prognostic information it preserves or recovers.
 
 Every optimization uses tolerance = `r format(tolerance)` and at most `r format(iterations)` iterations per subgroup variable.
 
@@ -235,7 +226,7 @@ stopifnot(
 colon$truth <- prognostic_table(true_subgroups, summary)
 ```
 
-The true prognostic hazard ratios are:
+The true prognostic hazard ratios, with 95% Wald confidence intervals, are:
 
 ```{r, echo = FALSE}
 show_truth(colon$truth)
@@ -254,8 +245,8 @@ results <- run_benchmark(
 
 ### Estimates
 
-The figure shows histograms of the difference between the prognostic hazard ratio of each sampled or optimized dataset and the true one, with one panel per subgroup level, method, and stage.
-A histogram centred on zero means the reconstructed subgroups recover the true prognostic hazard ratio on average, and its width shows how far a single reconstructed dataset can stray from the truth.
+The figure shows histograms of the prognostic hazard ratio of each sampled or optimized dataset minus the true one, with one panel per subgroup level, method, and stage.
+A histogram centered on zero means the reconstructed subgroups recover the true prognostic hazard ratio on average, and its width shows how much a single reconstructed dataset varies around the truth.
 
 ```{r, echo = FALSE, results = "asis"}
 failed <- sum(is.na(results$estimates$estimate))
@@ -278,7 +269,7 @@ plot_differences(
 
 ### Time and convergence
 
-The table reports the fraction of optimization runs that warned that the loss did not fall below the tolerance.
+The table shows the fraction of optimization runs that warned.
 
 ```{r, echo = FALSE}
 table_convergence(results$runs)

@@ -66,29 +66,25 @@ Rendered on `r format(Sys.Date())` with `retrogroup` `r format(packageVersion("r
 ## Purpose
 
 `vignette("sampling", package = "retrogroup")` claims that sampled datasets reproduce the subgroup hazard ratios on average.
-This vignette checks that claim for `group_sample_unconstrained()` and `group_sample_constrained()`.
+This vignette checks that claim by simulation for `group_sample_unconstrained()` and `group_sample_constrained()`.
 
 ## Method
 
-Each benchmark starts from a patient-level dataset whose true subgroups are known.
-For each subgroup level, `group_analysis_summary()` fits a Cox proportional hazards model with treatment as the only covariate and Efron's method for ties to the patients in that level, and the estimated hazard ratio is the target for that level.
-We then hide the true subgroups and give the sampler only the summary statistics.
-The sampler imputes the subgroups, and `group_analysis_summary()` fits the same Cox model to the patients in each imputed level.
-If the sampler works, the hazard ratios of the sampled datasets are centred on their targets.
+Each benchmark starts with a patient-level dataset whose true subgroups are known.
+The target hazard ratio of each subgroup level comes from `group_analysis_summary()`, which fits a Cox proportional hazards model to the patients in that level, with treatment as the only covariate and Efron's method for ties.
+We hide the true subgroups, sample new ones from the summary statistics, and compute the hazard ratios of the sampled dataset with `group_analysis_summary()`.
 
-We run two versions of this experiment:
+We run two examples:
 
-1. **Colon cancer example.** The 619 patients of `group_example_patient()` with the target hazard ratios in `group_example_summary()`.
-   These are real data, so this example shows how the samplers perform in a realistic setting where the proportional hazards model behind `group_analysis_probability()` may not hold exactly.
+1. **Colon cancer example.** The 619 patients of `group_example_patient()` with the target hazard ratios of `group_example_summary()`.
+   These are real data, so the proportional hazards model behind `group_analysis_probability()` may not hold exactly.
 2. **Simulated example.** Datasets of `r simulated_patients` patients each, with one subgroup variable of three levels, hazard ratios $(e^{-0.8}, 1, e^{0.5}) \approx (0.449, 1, 1.649)$, and prevalences $(0.3, 0.3, 0.4)$.
-   The data-generating model agrees with the model that `group_analysis_probability()` uses for the subgroup probabilities, so this example shows how the samplers perform when that model is correct.
-   Any remaining difference from the targets is due to the samplers, not to model misspecification.
+   The data-generating model agrees with the model behind `group_analysis_probability()`, so any difference from the targets is due to the samplers.
 
-`group_sample_constrained()` promises that the number of patients in each subgroup level of every sampled dataset exactly matches the assumed counts in the summary.
-The benchmark checks this promise for every constrained sampled dataset, and it stops with an error if any count differs, so this vignette only renders if every constrained sampled dataset matches.
+For `group_sample_constrained()`, the benchmark stops with an error unless the number of patients in each subgroup level of every sampled dataset exactly matches the assumed counts.
 
-Each figure shows histograms of the difference between the hazard ratio of each sampled dataset and its target, with one panel per subgroup level and sampler.
-A histogram centred on zero means the sampler reproduces the target on average, and its width shows how far a single sampled dataset can stray from the target.
+Each figure shows histograms of the hazard ratio of each sampled dataset minus its target, with one panel per subgroup level and sampler.
+A histogram centered on zero means the sampler reproduces the target on average, and its width shows how much a single sampled dataset varies around the target.
 
 ```{r benchmarks, fold = TRUE, code = readLines("benchmarks.R")}
 ```
@@ -163,7 +159,7 @@ plot_differences(colon_results$estimates)
 ## Simulated example
 
 We simulate `r simulated_datasets` datasets and draw `r simulated_reps` sampled datasets from each with each sampler.
-Each estimate is compared with the target of the simulated dataset it was sampled from, and the histograms pool all simulated datasets.
+Each sampled dataset is compared with the targets of its own simulated dataset, and the histograms pool all simulated datasets.
 
 ```{r simulated}
 set.seed(2)
